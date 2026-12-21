@@ -11,7 +11,6 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" /></a>
   <a href="releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-orange" /></a>
   <a href="https://github.com/astral-sh/ruff"><img alt="Code Style: Ruff" src="https://img.shields.io/badge/code%20style-ruff-000000?logo=ruff&logoColor=white" /></a>
-  <a href="https://lingdawork.com"><img alt="Website" src="https://img.shields.io/badge/website-lingdawork.com-07C160" /></a>
 </p>
 
 <p align="center">
@@ -34,7 +33,7 @@
 
 Chat through the Web Dashboard, Feishu, DingTalk, QQ, WeChat, Telegram, Discord, WeCom, or programmatic HTTP/SSE/WebSocket. Extend capabilities with the **expert library**, **Connectors** (OAuth + MCP), and **ACP** integration for IDE workflows.
 
-> **Derivative notice**: LingDaWork is developed by [LingDa](https://lingdawork.com) on top of Tencent Cloud's open-source [Octop](https://github.com/TencentCloud/Octop) (MIT License). The original copyright notice is retained in [LICENSE](LICENSE) and [NOTICE](NOTICE). The agent runtime keeps using the upstream octop-harness / octop-memory / octop-gateway / octop-browser libraries.
+> **Derivative notice**: LingDaWork is an independent project by a solo developer (LingDa), built on top of Tencent Cloud's open-source [Octop](https://github.com/TencentCloud/Octop) (MIT License). The original copyright notice is retained in [LICENSE](LICENSE) and [NOTICE](NOTICE). The agent runtime keeps using the upstream octop-harness / octop-memory / octop-gateway / octop-browser libraries.
 
 > **Editions**: this repository is the MIT community edition. The commercial enterprise edition (multi-tenant, SAML/SCIM, resource ACL, audit export, DLP, HA) is a separate private package built on the same core. See [docs/editions.md](docs/editions.md) for the boundary.
 
@@ -584,7 +583,7 @@ Follow **林正深研** (the official LingDaWork content account) for releases, 
   <img src="docs/assets/wechat-lingdawork.png" alt="WeChat official account: 林正深研" width="480" />
 </p>
 
-> Report problems via [Issues](https://github.com/lingdawork/LingDaWork/issues); anything else: `hello@lingdawork.com`.
+> Report problems via [Issues](https://github.com/lingdawork/LingDaWork/issues).
 
 ## 📄 License
 

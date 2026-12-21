@@ -11,7 +11,6 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" /></a>
   <a href="releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-orange" /></a>
   <a href="https://github.com/astral-sh/ruff"><img alt="Code Style: Ruff" src="https://img.shields.io/badge/code%20style-ruff-000000?logo=ruff&logoColor=white" /></a>
-  <a href="https://lingdawork.com"><img alt="Website" src="https://img.shields.io/badge/website-lingdawork.com-07C160" /></a>
 </p>
 
 <p align="center">
@@ -34,7 +33,7 @@
 
 借助飞书、钉钉、QQ、微信、企业微信或 HTTP/SSE/WebSocket API 与任意 Agent 对话；通过**专家库**一键创建专业角色，通过 **Connector**（OAuth + MCP）接入外部服务，通过 **ACP** 与 IDE / 终端 AI 工具双向协作。
 
-> **衍生说明**：LingDaWork 由 [灵搭（LingDa）](https://lingdawork.com) 基于腾讯云开源项目 [Octop](https://github.com/TencentCloud/Octop)（MIT License）二次开发，保留原始版权声明（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）。Agent 运行时继续复用上游库 octop-harness / octop-memory / octop-gateway / octop-browser。
+> **衍生说明**：LingDaWork 由个人开发者项目 **LingDa** 基于腾讯云开源项目 [Octop](https://github.com/TencentCloud/Octop)（MIT License）二次开发，保留原始版权声明（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）。Agent 运行时继续复用上游库 octop-harness / octop-memory / octop-gateway / octop-browser。
 
 ## ✨ 亮点
 
@@ -578,7 +577,7 @@ cd dashboard && npx tsc -b
   <img src="docs/assets/wechat-lingdawork.png" alt="公众号：林正深研" width="480" />
 </p>
 
-> 问题反馈请提 [Issue](https://github.com/lingdawork/LingDaWork/issues)；其他事宜联系 `hello@lingdawork.com`。
+> 问题反馈请提 [Issue](https://github.com/lingdawork/LingDaWork/issues)；也可以在公众号「林正深研」留言。
 
 ## 📄 许可证
 
