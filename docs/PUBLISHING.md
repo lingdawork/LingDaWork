@@ -27,7 +27,7 @@ uv build
 
 1. 在 PyPI 注册账号并启用 2FA。
 2. 在 PyPI 的 **Publishing** 页面添加 Trusted Publisher：
-   - Owner: `lingda-ai`
+   - Owner: `lingdawork`
    - Repository: `LingDaWork`
    - Workflow: `publish-pypi.yml`
    - Environment: `pypi`
@@ -48,9 +48,9 @@ invalid-publisher: valid token, but no corresponding publisher
 OIDC claims 已确认匹配：
 
 ```text
-repository: lingda-ai/LingDaWork
+repository: lingdawork/LingDaWork
 repository_owner: lingda-ai
-workflow_ref: lingda-ai/LingDaWork/.github/workflows/publish-pypi.yml@refs/heads/main
+workflow_ref: lingdawork/LingDaWork/.github/workflows/publish-pypi.yml@refs/heads/main
 environment: pypi
 ```
 
@@ -68,9 +68,9 @@ TWINE_USERNAME=__token__ TWINE_PASSWORD='<pypi-api-token>' \
 
 不要把 token 写入仓库、脚本、shell 历史或 Release 说明。建议使用 `~/.pypirc` 的 `password = ...` 或系统钥匙串，并限制文件权限为 `600`。
 
-## 4. Gitee Release
+## 4. Gitee Release（历史镜像，仅存档）
 
-Gitee 为主仓，Release 手工发布：
+主仓已迁到 `github.com/lingdawork/LingDaWork`，新版本统一走 GitHub Release，本节仅保留迁移前的 Gitee 发布记录：
 
 1. 在干净公开分支上打标签：`git tag -a vX.Y.Z -m "LingDaWork X.Y.Z"`。
 2. 推送标签到 `community` 远端。
@@ -84,12 +84,12 @@ Gitee 为主仓，Release 手工发布：
 
 社区镜像由 `.github/workflows/publish-ghcr.yml` 构建，默认 `lite` 变体：
 
-- `ghcr.io/lingda-ai/lingdawork:0.1.0`（Helm `appVersion` 与 FnOS 默认标签）
-- `ghcr.io/lingda-ai/lingdawork:0.1.0-lite`
-- `ghcr.io/lingda-ai/lingdawork:lite`
-- `ghcr.io/lingda-ai/lingdawork:latest`（等同当前 lite）
-- `ghcr.io/lingda-ai/lingdawork:0.1.0-full`、`:full`（远程桌面、Chromium、本地向量与 OCR，约 1.6 GB 压缩层）
-- 国内镜像：`ghcr.nju.edu.cn/lingda-ai/lingdawork:latest`
+- `ghcr.io/lingdawork/lingdawork:0.1.0`（Helm `appVersion` 与 FnOS 默认标签）
+- `ghcr.io/lingdawork/lingdawork:0.1.0-lite`
+- `ghcr.io/lingdawork/lingdawork:lite`
+- `ghcr.io/lingdawork/lingdawork:latest`（等同当前 lite）
+- `ghcr.io/lingdawork/lingdawork:0.1.0-full`、`:full`（远程桌面、Chromium、本地向量与 OCR，约 1.6 GB 压缩层）
+- 国内镜像：`ghcr.nju.edu.cn/lingdawork/lingdawork:latest`
 
 镜像是多架构 OCI index，同时包含 `linux/amd64` 与 `linux/arm64`。工作流用 QEMU 构建 arm64，`smoke` job 按 `linux/amd64`、`linux/arm64` 矩阵分别拉取，执行 `lingdawork --version`，再用临时数据目录启动容器并轮询 `/api/health`。只有两个架构都通过才算发布成功。
 
@@ -97,11 +97,11 @@ Gitee 为主仓，Release 手工发布：
 
 ```bash
 # 看多架构清单
-docker buildx imagetools inspect ghcr.io/lingda-ai/lingdawork:0.1.0
+docker buildx imagetools inspect ghcr.io/lingdawork/lingdawork:0.1.0
 
 # 验证 GitHub 构建来源（需要 gh CLI 登录）
-gh attestation verify oci://ghcr.io/lingda-ai/lingdawork:0.1.0 \
-  --repo lingda-ai/LingDaWork
+gh attestation verify oci://ghcr.io/lingdawork/lingdawork:0.1.0 \
+  --repo lingdawork/LingDaWork
 ```
 
 Debian arm64 有时没有 `chromium` 包，`full` 镜像会回退到 Firefox 桌面；此时 Browser AI 不标记为已捆绑 Chromium，属预期行为。
@@ -122,7 +122,7 @@ Chart 发布工作流是 `.github/workflows/helm-publish.yml`，推送到同一�
 
 ```bash
 helm upgrade --install lingdawork \
-  oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+  oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 -n lingdawork --create-namespace \
   -f my-values.yaml
 ```
@@ -133,7 +133,7 @@ helm upgrade --install lingdawork \
 
 GitHub 仅作镜像：
 
-- 仓库：`https://github.com/lingda-ai/LingDaWork`
+- 仓库：`https://github.com/lingdawork/LingDaWork`
 - 推送 `public-release:main` 和 `v*` 标签。
 - GitHub Release 可复用 Gitee 的制品，但必须重新上传并核对 SHA256。
 - 不在 GitHub 保存企业版代码、私有历史或客户交付物。
@@ -155,7 +155,7 @@ GitHub 仅作镜像：
 
 macOS 同时配置证书和三项 Apple 凭据后，electron-builder 会启用 hardened runtime、签名并公证；工作流用 `codesign --verify`、`xcrun stapler validate` 和 `spctl` 校验。只配置证书、不配置 Apple 凭据时只签名不公证，Gatekeeper 仍可能提示。Windows 配置证书后使用 Authenticode 签名，工作流用 `Get-AuthenticodeSignature` 检查 `Valid`。
 
-Secrets 配置在 GitHub 仓库 `lingda-ai/LingDaWork` 的 Actions secrets 中。`0.1.0` 已按未签名制品发布，不要覆盖已发布资产；签名包应随下一个补丁版本发布，并同步更新 `SHA256SUMS-desktop.txt`。
+Secrets 配置在 GitHub 仓库 `lingdawork/LingDaWork` 的 Actions secrets 中。`0.1.0` 已按未签名制品发布，不要覆盖已发布资产；签名包应随下一个补丁版本发布，并同步更新 `SHA256SUMS-desktop.txt`。
 
 ## 8. 发布后检查
 

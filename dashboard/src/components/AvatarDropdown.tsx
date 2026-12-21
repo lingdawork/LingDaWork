@@ -66,7 +66,7 @@ import styles from "./AvatarDropdown.module.less";
 
 const AccountSecurityDrawer = lazy(() => import("./AccountSecurityDrawer"));
 
-const GITHUB_URL = "https://github.com/lingda-ai/LingDaWork";
+const GITHUB_URL = "https://github.com/lingdawork/LingDaWork";
 const HELP_FEEDBACK_URL = "https://lingdawork.com";
 const APP_OAUTH_KINDS = new Set(["feishu", "dingtalk", "wecom"]);
 

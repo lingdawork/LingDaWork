@@ -16,7 +16,7 @@ LINGDAWORK_HOME="${LINGDAWORK_HOME:-$HOME/.lingdawork}"
 LINGDAWORK_VENV="$LINGDAWORK_HOME/venv"
 LINGDAWORK_BIN="$LINGDAWORK_HOME/bin"
 PYTHON_VERSION="3.12"
-LINGDAWORK_REPO="${LINGDAWORK_REPO:-https://github.com/lingda-ai/LingDaWork.git}"
+LINGDAWORK_REPO="${LINGDAWORK_REPO:-https://github.com/lingdawork/LingDaWork.git}"
 _LINGDAWORK_REPO_BASE="${LINGDAWORK_REPO%/*}"
 HARNESS_AGENT_REPO="${HARNESS_AGENT_REPO:-${_LINGDAWORK_REPO_BASE}/octop-harness.git}"
 HARNESS_GATEWAY_REPO="${HARNESS_GATEWAY_REPO:-${_LINGDAWORK_REPO_BASE}/octop-gateway.git}"
@@ -40,8 +40,8 @@ FROM_RELEASE=true
 EXTRAS=""
 PYPI_MIRROR=""
 LINGDAWORK_RELEASE_VERSION="${LINGDAWORK_RELEASE_VERSION:-0.1.0}"
-LINGDAWORK_RELEASE_REPO="${LINGDAWORK_RELEASE_REPO:-https://github.com/lingda-ai/LingDaWork}"
-LINGDAWORK_RELEASE_API="${LINGDAWORK_RELEASE_API:-https://api.github.com/repos/lingda-ai/LingDaWork/releases/latest}"
+LINGDAWORK_RELEASE_REPO="${LINGDAWORK_RELEASE_REPO:-https://github.com/lingdawork/LingDaWork}"
+LINGDAWORK_RELEASE_API="${LINGDAWORK_RELEASE_API:-https://api.github.com/repos/lingdawork/LingDaWork/releases/latest}"
 
 # ── 颜色 ─────────────────────────────────────────────────────────────────────
 if [ -t 1 ]; then

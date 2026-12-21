@@ -12,7 +12,7 @@
 | `../.dockerignore` | 构建上下文忽略规则（Podman 与 BuildKit 均适用） |
 | `docker_build.sh` | 从源码构建镜像（默认开启 BuildKit 缓存） |
 | `docker-compose.yml` | 本地开发 / 自托管一键启动 |
-| `docker-compose.cn.yml` | 同一套服务，拉取 `ghcr.nju.edu.cn/lingda-ai/lingdawork:latest`（不本地构建） |
+| `docker-compose.cn.yml` | 同一套服务，拉取 `ghcr.nju.edu.cn/lingdawork/lingdawork:latest`（不本地构建） |
 | `docker-compose.postgres.yml` | 仅 PostgreSQL（+ pgvector）开发/测试库；扩展在 `postgres/init-vector.sql` |
 | `docker-compose.cluster.yml` | 实验用：一台 PostgreSQL 加两个数据目录分开的 LingDaWork |
 | `postgres/init-vector.sql` | 实例级 `CREATE EXTENSION vector`（initdb.d；**不**进 LingDaWork 迁移） |
@@ -90,7 +90,7 @@ Compose 可在 `deploy/docker/.env` 中配置上述变量。注意：`.env` 只�
 检查嵌入与 OCR 模块能否导入；不会下载模型权重，也不会自动开启知识库或 OCR。
 
 通过控制台安装到运行中容器的依赖位于容器可写层，重建容器后会丢失。应拉取
-`ghcr.io/lingda-ai/lingdawork:<version>-full`（或按默认完整版本地构建），而不是依赖
+`ghcr.io/lingdawork/lingdawork:<version>-full`（或按默认完整版本地构建），而不是依赖
 运行时安装。保留 `/data/.lingdawork` 数据卷，即可保留配置、知识库索引与本地嵌入模型缓存。
 升级时新标签也要带 `-full` 后缀：换成 `:<version>` 或 `:latest` 就是精简版，使用
 本地向量的知识库会不可用，直到换回完整版。

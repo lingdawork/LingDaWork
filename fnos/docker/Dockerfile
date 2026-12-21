@@ -3,7 +3,7 @@
 # LingDaWork — 可选的源码镜像（飞牛 FPK 不使用本文件）
 #
 # 飞牛 Docker 版安装包复用 publish-ghcr 推送的
-# ghcr.io/lingda-ai/lingdawork:{version}，那份镜像由 deploy/docker/Dockerfile 构建。
+# ghcr.io/lingdawork/lingdawork:{version}，那份镜像由 deploy/docker/Dockerfile 构建。
 # 本文件只在显式执行下面的命令时使用，构建上下文为仓库根目录：
 #   docker build -f fnos/docker/Dockerfile -t lingdawork:fnos-source .
 #
@@ -53,7 +53,7 @@ FROM python:3.12-slim AS runtime
 LABEL maintainer="TencentCloud"
 LABEL org.opencontainers.image.title="LingDaWork"
 LABEL org.opencontainers.image.description="Smarter self-hosted AI assistant — multi-user, multi-agent (FnOS build with all addons)."
-LABEL org.opencontainers.image.source="https://github.com/lingda-ai/LingDaWork"
+LABEL org.opencontainers.image.source="https://github.com/lingdawork/LingDaWork"
 LABEL org.opencontainers.image.licenses="MIT"
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

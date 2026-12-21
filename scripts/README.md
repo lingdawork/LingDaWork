@@ -55,7 +55,7 @@ Windows PowerShell 等价参数：`-Version`、`-FromRelease`、`-FromPypi`、`-
 | `LINGDAWORK_REPO` | `--from-source` 无本地目录时的 git 克隆地址 |
 | `LINGDAWORK_PYPI_MIRROR` | PyPI 镜像（与 `--mirror` 等效） |
 | `LINGDAWORK_RELEASE_VERSION` | Release 回退版本，默认脚本内置的 `0.1.0` |
-| `LINGDAWORK_RELEASE_REPO` | Release 仓库地址，默认 `https://github.com/lingda-ai/LingDaWork` |
+| `LINGDAWORK_RELEASE_REPO` | Release 仓库地址，默认 `https://github.com/lingdawork/LingDaWork` |
 | `LINGDAWORK_RELEASE_API` | GitHub latest-release API，默认官方 API |
 | `PLAYWRIGHT_DOWNLOAD_HOST` | Playwright 浏览器下载镜像（仅 `--extras browser`） |
 

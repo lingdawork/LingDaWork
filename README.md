@@ -188,7 +188,7 @@ This roadmap may shift as the community grows; treat it as indicative only.
 
 ### 1. Install
 
-**Option A — install from the Gitee Release (recommended)**
+**Option A — install from the GitHub Release (recommended)**
 
 1. Open the [v0.1.0 Release](https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0) and download `lingdawork-0.1.0-py3-none-any.whl` plus `SHA256SUMS.txt`.
 2. Verify the SHA256 (optional but recommended):
@@ -216,9 +216,9 @@ uv sync
 uv run lingdawork --version
 ```
 
-**Desktop app**: the [v0.1.0 GitHub Release](https://github.com/lingda-ai/LingDaWork/releases/tag/v0.1.0) ships macOS (arm64 / x64, dmg + zip), Windows (arm64 / x64, exe), Linux (arm64 / x64, deb / rpm), and six portable zips. The installers are **unsigned and not notarized**, so macOS Gatekeeper and Windows SmartScreen will block them until you allow them manually; verify downloads with `SHA256SUMS-desktop.txt`.
+**Desktop app**: the [v0.1.0 GitHub Release](https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0) ships macOS (arm64 / x64, dmg + zip), Windows (arm64 / x64, exe), Linux (arm64 / x64, deb / rpm), and six portable zips. The installers are **unsigned and not notarized**, so macOS Gatekeeper and Windows SmartScreen will block them until you allow them manually; verify downloads with `SHA256SUMS-desktop.txt`.
 
-> Gitee caps a single release attachment at 100MB, which is smaller than the desktop installers, so desktop packages live on GitHub only. The Gitee Release carries the Python wheel/sdist and checksums.
+> The Python artifacts and the desktop installers ship in the same Release; checksums are in `SHA256SUMS.txt` and `SHA256SUMS-desktop.txt`.
 
 ### 2. Initialize
 

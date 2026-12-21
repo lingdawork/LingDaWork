@@ -1,5 +1,5 @@
 # Install sample. Copy it, change the hostname, image, and resources, then:
-#   helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+#   helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
 #     --version 0.1.0 -n lingdawork -f my-values.yaml
 #
 # Do not put passwords in this file. Create Secrets before install. See secrets.example.yaml.
@@ -11,7 +11,7 @@
 replicaCount: 2
 
 image:
-  repository: ghcr.io/lingda-ai/lingdawork
+  repository: ghcr.io/lingdawork/lingdawork
   # Empty uses the chart appVersion. Set a tag that exists in the registry.
   # The lite image has no virtual desktop, local embeddings, or OCR. Those need
   # a <version>-full tag and shm below.

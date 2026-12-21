@@ -120,11 +120,11 @@ def test_fnos_docker_compose_uses_trim_data_share_paths() -> None:
     assert "users_loaded" not in text
     assert "pull_policy: missing" in text
     assert "pull_policy: always" not in text
-    assert "ghcr.io/lingda-ai/lingdawork:latest" not in text
-    assert "ghcr.io/lingda-ai/lingdawork:0.0.0" in text
-    assert f"ghcr.io/lingda-ai/lingdawork:{_pyproject_version()}" not in text
+    assert "ghcr.io/lingdawork/lingdawork:latest" not in text
+    assert "ghcr.io/lingdawork/lingdawork:0.0.0" in text
+    assert f"ghcr.io/lingdawork/lingdawork:{_pyproject_version()}" not in text
     build = (REPO / "scripts" / "build-fpk.sh").read_text(encoding="utf-8")
-    assert "ghcr.io/lingda-ai/lingdawork:${image_tag}" in build
+    assert "ghcr.io/lingdawork/lingdawork:${image_tag}" in build
     assert "env_file:" not in text
     volume_lines = [
         line

@@ -15,7 +15,7 @@ The LingDaWork name and logo are governed by [TRADEMARK.md](TRADEMARK.md), not b
 **Prerequisites:** Python 3.12+, Node.js 18+, [uv](https://docs.astral.sh/uv/)
 
 ```bash
-git clone https://gitee.com/linzhengtong/LingDaWork-Community.git lingdawork
+git clone https://github.com/lingdawork/LingDaWork.git lingdawork
 cd lingdawork
 make install          # backend dev dependencies
 make install-hooks    # once per clone: pre-commit runs make all + dashboard build
@@ -184,7 +184,7 @@ Branch from `main` → PR into `main` (tag if shipping a patch) → PR into `dev
 **前置条件：** Python 3.12+、Node.js 18+、[uv](https://docs.astral.sh/uv/)
 
 ```bash
-git clone https://gitee.com/linzhengtong/LingDaWork-Community.git lingdawork
+git clone https://github.com/lingdawork/LingDaWork.git lingdawork
 cd lingdawork
 make install
 make install-hooks    # 每个 clone 执行一次：提交前跑 make all + 前端 build

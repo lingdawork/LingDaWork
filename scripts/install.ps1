@@ -22,9 +22,9 @@ $LingDaWorkHome     = if ($env:LINGDAWORK_HOME) { $env:LINGDAWORK_HOME } else { 
 $LingDaWorkVenv     = Join-Path $LingDaWorkHome "venv"
 $LingDaWorkBin      = Join-Path $LingDaWorkHome "bin"
 $PythonVersion = "3.12"
-$LingDaWorkRepo     = if ($env:LINGDAWORK_REPO) { $env:LINGDAWORK_REPO } else { "https://github.com/lingda-ai/LingDaWork.git" }
-$ReleaseRepo        = if ($env:LINGDAWORK_RELEASE_REPO) { $env:LINGDAWORK_RELEASE_REPO } else { "https://github.com/lingda-ai/LingDaWork" }
-$ReleaseApi         = if ($env:LINGDAWORK_RELEASE_API) { $env:LINGDAWORK_RELEASE_API } else { "https://api.github.com/repos/lingda-ai/LingDaWork/releases/latest" }
+$LingDaWorkRepo     = if ($env:LINGDAWORK_REPO) { $env:LINGDAWORK_REPO } else { "https://github.com/lingdawork/LingDaWork.git" }
+$ReleaseRepo        = if ($env:LINGDAWORK_RELEASE_REPO) { $env:LINGDAWORK_RELEASE_REPO } else { "https://github.com/lingdawork/LingDaWork" }
+$ReleaseApi         = if ($env:LINGDAWORK_RELEASE_API) { $env:LINGDAWORK_RELEASE_API } else { "https://api.github.com/repos/lingdawork/LingDaWork/releases/latest" }
 $ReleaseFallback    = if ($env:LINGDAWORK_RELEASE_VERSION) { $env:LINGDAWORK_RELEASE_VERSION } else { "0.1.0" }
 
 function Write-Info { param([string]$Message) Write-Host "[lingdawork] " -ForegroundColor Green  -NoNewline; Write-Host $Message }
@@ -55,7 +55,7 @@ Environment:
   LINGDAWORK_HOME            Installation directory (default: ~/.lingdawork)
   LINGDAWORK_REPO            Git clone URL for -FromSource without -SourceDir
   LINGDAWORK_RELEASE_VERSION Fallback release version (default: 0.1.0)
-  LINGDAWORK_RELEASE_REPO    Release repo URL (default: https://github.com/lingda-ai/LingDaWork)
+  LINGDAWORK_RELEASE_REPO    Release repo URL (default: https://github.com/lingdawork/LingDaWork)
   LINGDAWORK_RELEASE_API     GitHub latest-release API URL
 "@
     exit 0

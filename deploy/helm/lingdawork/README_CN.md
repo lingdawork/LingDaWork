@@ -15,7 +15,7 @@
 安装用 GHCR 上的 chart，不必克隆仓库。地址和镜像在同一个仓库，没有单独的 HTTP Helm 仓库。打 `v*` 标签时流水线推包。`appVersion` 是镜像 tag，例如 `0.1.0`。Helm 的 chart `version` 必须是 SemVer，所以 `0.1.0` 发成 `0.1.0`。发布包里的 `appVersion` 已经是镜像 tag，安装时不用再写 `image.tag`。
 
 ```bash
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --set ingress.host=lingdawork.example.com
@@ -25,10 +25,10 @@ helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/ling
 
 ## 要准备什么
 
-Chart 不保存口令，也不会在 values 里生成 Secret。线上包的默认值用 `helm show values oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork --version 0.1.0` 查看。仓库里的 `values.example.yaml` 把同一批参数写成带注释的样例，`secrets.example.yaml` 是口令样例。复制后改域名和镜像，占位符换成真实口令，不要把填好的口令文件提交进仓库。
+Chart 不保存口令，也不会在 values 里生成 Secret。线上包的默认值用 `helm show values oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork --version 0.1.0` 查看。仓库里的 `values.example.yaml` 把同一批参数写成带注释的样例，`secrets.example.yaml` 是口令样例。复制后改域名和镜像，占位符换成真实口令，不要把填好的口令文件提交进仓库。
 
 ```bash
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   -f my-values.yaml
@@ -56,14 +56,14 @@ helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/ling
 
 打包推到 GHCR 不需要单独的 Helm 仓库密钥，也不给 chart 签名。流水线 `.github/workflows/helm-publish.yml` 使用 Actions 自带的 `GITHUB_TOKEN`，权限是 `contents: read` 和 `packages: write`。仓库设置里 Workflow permissions 要允许读写，这样 token 才能创建 GHCR 包。组织如果限制了套餐包的创建或公开，需要管理员允许这个仓库发布 packages。
 
-触发是推送 `v*` 标签，或在 Actions 里手动运行并填写 `tag=v0.1.0` 这种标签。手动填写的标签必须指向已经包含这份 chart 的提交。镜像由 `publish-ghcr.yml` 推到 `ghcr.io/lingda-ai/lingdawork`，chart 只引用这个 tag，不在打包时拉取镜像。包名是 `lingdawork/charts/lingdawork`，和容器镜像包 `lingdawork` 分开。
+触发是推送 `v*` 标签，或在 Actions 里手动运行并填写 `tag=v0.1.0` 这种标签。手动填写的标签必须指向已经包含这份 chart 的提交。镜像由 `publish-ghcr.yml` 推到 `ghcr.io/lingdawork/lingdawork`，chart 只引用这个 tag，不在打包时拉取镜像。包名是 `lingdawork/charts/lingdawork`，和容器镜像包 `lingdawork` 分开。
 
 本机手工推送时，用一个带 `write:packages` 的 GitHub PAT 登录，不需要别的 key。直接 `helm package` 得到的 chart 版本是仓库里的 `0.1.0`。要发成和标签一致的 SemVer，先按流水线那样改写 `Chart.yaml` 的 `version` 和 `appVersion`，不要把这次改写提交回去：
 
 ```bash
 echo "$GHCR_PAT" | helm registry login ghcr.io --username <GitHub 用户名> --password-stdin
 helm package deploy/helm/lingdawork
-helm push lingdawork-*.tgz oci://ghcr.io/lingda-ai/lingdawork/charts
+helm push lingdawork-*.tgz oci://ghcr.io/lingdawork/lingdawork/charts
 ```
 
 第一次推送后，到 GitHub 的 Packages 里确认这个 chart 包是公开的，否则别人 `helm pull` 会要求登录。
@@ -71,7 +71,7 @@ helm push lingdawork-*.tgz oci://ghcr.io/lingda-ai/lingdawork/charts
 ## 前置条件
 
 - Kubernetes 1.25 或更新版本、Helm 3。启用自带数据库时需要默认 StorageClass（20Gi ReadWriteOnce）
-- 能拉取 `pgvector/pgvector:pg16` 和 `ghcr.io/lingda-ai/lingdawork:<tag>`。等待数据库的 init 容器也用 `postgresql.image`，托管库同样要能拉到这张镜像
+- 能拉取 `pgvector/pgvector:pg16` 和 `ghcr.io/lingdawork/lingdawork:<tag>`。等待数据库的 init 容器也用 `postgresql.image`，托管库同样要能拉到这张镜像
 - `ingress.className` 保持 `nginx` 时使用 Ingress NGINX。别的入口控制器要在 values 里改类名和注解
 - 开启 TLS 时，准备一张 Ingress 域名的证书，Secret 名字是 `lingdawork-tls`
 
@@ -96,7 +96,7 @@ kubectl -n lingdawork create secret generic lingdawork-admin \
 kubectl -n lingdawork create secret tls lingdawork-tls \
   --cert=fullchain.pem --key=privkey.pem
 
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --set ingress.host=lingdawork.example.com
@@ -105,7 +105,7 @@ helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/ling
 没有对外域名、或者入口不是 Ingress NGINX 时，先关掉 Ingress，用端口转发检查：
 
 ```bash
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --set ingress.enabled=false
@@ -139,7 +139,7 @@ curl -fsS http://127.0.0.1:8088/api/health
 ## 改域名
 
 ```bash
-helm upgrade lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --reuse-values \
@@ -151,7 +151,7 @@ TLS Secret 里的域名要和这里一致。如果关掉 TLS，把注解 `nginx.
 ## 副本和升级
 
 ```bash
-helm upgrade lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --reuse-values \
@@ -186,7 +186,7 @@ cubeSandbox:
 将覆盖文件保存为 `my-values.yaml` 后，使用已包含 CubeSandbox 支持的 chart 版本安装或升级。
 
 ```sh
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version "REPLACE_WITH_CHART_VERSION" -n lingdawork -f my-values.yaml
 ```
 
@@ -197,7 +197,7 @@ helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/ling
 扩展由数据库管理员预先执行（`CREATE EXTENSION vector`）。chart 不再部署自己的数据库：
 
 ```bash
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --set postgresql.enabled=false \

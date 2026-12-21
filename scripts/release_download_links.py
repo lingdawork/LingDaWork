@@ -17,7 +17,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 # GitHub Actions sets this for forks too; local invocation keeps the upstream default.
-GITHUB_REPO = os.environ.get("GITHUB_REPOSITORY", "lingda-ai/LingDaWork")
+GITHUB_REPO = os.environ.get("GITHUB_REPOSITORY", "lingdawork/LingDaWork")
 DOWNLOAD_BASE = f"https://github.com/{GITHUB_REPO}/releases/download"
 
 
@@ -62,9 +62,9 @@ def fnos_assets(version: str) -> tuple[tuple[str, str], ...]:
 def docker_image_section(version: str, *, lite: bool, full: bool) -> str:
     lines = ["### Docker image", ""]
     if lite:
-        lines.append(f"- Lite: `ghcr.io/lingda-ai/lingdawork:{version}` (`:latest`)")
+        lines.append(f"- Lite: `ghcr.io/lingdawork/lingdawork:{version}` (`:latest`)")
     if full:
-        lines.append(f"- Full: `ghcr.io/lingda-ai/lingdawork:{version}-full` (`:full`)")
+        lines.append(f"- Full: `ghcr.io/lingdawork/lingdawork:{version}-full` (`:full`)")
     if len(lines) == 2:
         return ""
     return "\n".join(lines)

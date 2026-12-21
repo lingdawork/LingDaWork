@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Verify every public distribution channel for the current LingDaWork version.
 
-Checks the Gitee repository, the GitHub mirror, GHCR container tags, the Helm
-OCI chart, and the PyPI project. Network failures are reported as FAIL; a
-missing PyPI project is reported as PENDING because the first upload needs a
-PyPI-side Trusted Publisher and cannot be fixed from this repository.
+Checks the GitHub repository, GHCR container tags, the Helm OCI chart, and the
+PyPI project. Network failures are reported as FAIL; a missing PyPI project is
+reported as PENDING because the first upload needs a PyPI-side Trusted
+Publisher and cannot be fixed from this repository.
 
 Usage:
     python scripts/verify_release_channels.py
@@ -23,9 +23,8 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GITEE_REPO = "https://gitee.com/linzhengtong/LingDaWork-Community"
-GITHUB_REPO = "https://github.com/lingda-ai/LingDaWork"
-GHCR_OWNER = "lingda-ai"
+GITHUB_REPO = "https://github.com/lingdawork/LingDaWork"
+GHCR_OWNER = "lingdawork"
 IMAGE = "lingdawork"
 CHART_REPO = f"{GHCR_OWNER}/lingdawork/charts/lingdawork"
 PYPI_NAME = "lingdawork"
@@ -169,8 +168,7 @@ def main() -> int:
     current = version()
 
     results = [
-        check_page("Gitee 主仓", GITEE_REPO),
-        check_page("GitHub 镜像", GITHUB_REPO),
+        check_page("GitHub 主仓", GITHUB_REPO),
         check_manifest("容器 :" + current, f"{GHCR_OWNER}/{IMAGE}", current),
         check_manifest("容器 :" + current + "-full", f"{GHCR_OWNER}/{IMAGE}", current + "-full"),
         check_manifest("容器 :lite", f"{GHCR_OWNER}/{IMAGE}", "lite"),

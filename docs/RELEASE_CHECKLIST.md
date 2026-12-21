@@ -1,16 +1,16 @@
 # LingDaWork 公开发布清单
 
 - 状态：**已公开发布 `v0.1.0`**（2026-12-20）
-- 公开仓：`https://gitee.com/linzhengtong/LingDaWork-Community`
-- Release：`https://gitee.com/linzhengtong/LingDaWork-Community/releases/tag/v0.1.0`
+- 公开仓：`https://github.com/lingdawork/LingDaWork`
+- Release：`https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0`
 - 当前审计：`public-release` 分支 `make release-check-strict` 通过，**0 个 blocker、4 个 warning**（公开链接可达性与 PyPI 待确认）
-- 说明：现有 `linzhengtong/LingDaWork` 是私有开发仓，公开仓使用 `LingDaWork-Community` 以避免同名冲突；两者不是同一仓库，公开仓不继承私有历史。
+- 说明：仓库已于 2026-12 统一到 `https://github.com/lingdawork/LingDaWork`；Gitee 上的 `linzhengtong/LingDaWork-Community` 只作历史镜像，不再接收新提交。
 
 ## 0. 已完成的发布决策
 
 | 决策 | 结果 |
 |---|---|
-| 主仓平台 | Gitee 为主仓：`https://gitee.com/linzhengtong/LingDaWork-Community`；GitHub 仅作镜像 |
+| 主仓平台 | GitHub 为主仓：`https://github.com/lingdawork/LingDaWork`；Gitee 仅作历史镜像 |
 | 公开方式 | 新建公开仓，不直接翻转现有私有仓 |
 | 版本号 | 独立起版 `0.1.0`，不再沿用上游 `1.0.3b12` |
 | 品牌 | 已替换为原创红色互锁 Logo；mascot 降级为 Logo mark |
@@ -94,7 +94,7 @@ git log --oneline
 
 ## 5. Gitee 首发记录（已完成）
 
-1. 已新建公开仓 `linzhengtong/LingDaWork-Community`，未勾选自动初始化。
+1. 已新建公开仓 `lingdawork/LingDaWork`，未勾选自动初始化。
 2. 已将干净 `public-release` 分支推送到公开仓 `main`；公开仓首个提交 `ac0d88ff`，当前 `main` 为 `4dc12bae`。
 3. 已创建 Release `v0.1.0`（tag `v0.1.0`），以 Gitee Release 页面为准。
 4. 已上传 `lingdawork-0.1.0-py3-none-any.whl`、`lingdawork-0.1.0.tar.gz`、`SHA256SUMS.txt`，并完成匿名下载校验；校验和以 Release 附件 `SHA256SUMS.txt` 为准。

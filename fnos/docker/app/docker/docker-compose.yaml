@@ -2,7 +2,7 @@
 # Do not bump it in release commits. The packed tag must not be latest.
 services:
   lingdawork:
-    image: ghcr.io/lingda-ai/lingdawork:0.0.0
+    image: ghcr.io/lingdawork/lingdawork:0.0.0
     container_name: lingdawork
     restart: unless-stopped
     ulimits:

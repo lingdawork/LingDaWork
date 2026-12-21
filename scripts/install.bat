@@ -8,7 +8,7 @@ if defined LINGDAWORK_HOME (set "LINGDAWORK_HOME=%LINGDAWORK_HOME%") else (set "
 set "LINGDAWORK_VENV=%LINGDAWORK_HOME%\venv"
 set "LINGDAWORK_BIN=%LINGDAWORK_HOME%\bin"
 set "PYTHON_VERSION=3.12"
-if defined LINGDAWORK_REPO (set "LINGDAWORK_REPO=%LINGDAWORK_REPO%") else (set "LINGDAWORK_REPO=https://github.com/lingda-ai/LingDaWork.git")
+if defined LINGDAWORK_REPO (set "LINGDAWORK_REPO=%LINGDAWORK_REPO%") else (set "LINGDAWORK_REPO=https://github.com/lingdawork/LingDaWork.git")
 
 set "ARG_VERSION="
 set "ARG_FROM_SOURCE=0"
@@ -78,7 +78,7 @@ REM discovery via the GitHub API.
 set "_RELEASE_VERSION=0.1.0"
 if defined LINGDAWORK_RELEASE_VERSION set "_RELEASE_VERSION=%LINGDAWORK_RELEASE_VERSION%"
 if defined ARG_VERSION set "_RELEASE_VERSION=%ARG_VERSION%"
-set "_WHEEL=https://github.com/lingda-ai/LingDaWork/releases/download/v%_RELEASE_VERSION%/lingdawork-%_RELEASE_VERSION%-py3-none-any.whl"
+set "_WHEEL=https://github.com/lingdawork/LingDaWork/releases/download/v%_RELEASE_VERSION%/lingdawork-%_RELEASE_VERSION%-py3-none-any.whl"
 set "_PACKAGE=lingdawork%EXTRAS_SUFFIX% @ %_WHEEL%"
 echo [lingdawork] Installing %_PACKAGE% from GitHub Release...
 uv pip install "%_PACKAGE%" --python "%VENV_PYTHON%"

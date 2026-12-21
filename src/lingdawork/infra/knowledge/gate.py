@@ -112,7 +112,7 @@ def docker_full_image_hint() -> str:
     if not running_in_container():
         return ""
     return (
-        f" In Docker, use ghcr.io/lingda-ai/lingdawork:{__version__}-full (or :full); "
+        f" In Docker, use ghcr.io/lingdawork/lingdawork:{__version__}-full (or :full); "
         f"the default :{__version__} and :latest tags are the lite image without "
         "local embedding and OCR packages."
     )

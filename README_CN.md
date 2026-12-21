@@ -216,9 +216,9 @@ uv sync
 uv run lingdawork --version
 ```
 
-**桌面客户端**：0.1.0 已在 [GitHub Release](https://github.com/lingda-ai/LingDaWork/releases/tag/v0.1.0) 提供 macOS（arm64 / x64，dmg + zip）、Windows（arm64 / x64，exe）、Linux（arm64 / x64，deb / rpm）以及 6 个 portable zip。安装包**未签名、未公证**，macOS Gatekeeper 与 Windows SmartScreen 会拦截，需手动允许；校验值见 `SHA256SUMS-desktop.txt`。
+**桌面客户端**：0.1.0 已在 [GitHub Release](https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0) 提供 macOS（arm64 / x64，dmg + zip）、Windows（arm64 / x64，exe）、Linux（arm64 / x64，deb / rpm）以及 6 个 portable zip。安装包**未签名、未公证**，macOS Gatekeeper 与 Windows SmartScreen 会拦截，需手动允许；校验值见 `SHA256SUMS-desktop.txt`。
 
-> Gitee 单个发行版附件上限为 100MB，桌面安装包超过该限制，因此桌面包只放在 GitHub；Gitee Release 提供 Python wheel/sdist 与校验文件。
+> Python 制品与桌面安装包都在同一个 Release 页面，校验值见 `SHA256SUMS.txt` 与 `SHA256SUMS-desktop.txt`。
 
 ### 2. 初始化
 

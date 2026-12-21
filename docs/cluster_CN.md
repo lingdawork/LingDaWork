@@ -142,7 +142,7 @@ docker run -d --name lingdawork-a --restart unless-stopped \
   -e LINGDAWORK_DEFAULT_PASSWORD='管理员密码至少8位且含字母和数字' \
   -e LINGDAWORK_DEFAULT_TIMEZONE=Asia/Shanghai \
   -e LINGDAWORK_CORS_ORIGINS=https://lingdawork.example.com \
-  ghcr.io/lingda-ai/lingdawork:latest
+  ghcr.io/lingdawork/lingdawork:latest
 ```
 
 第二台改容器名、端口和数据卷，其他环境变量与第一台相同，管理员密码也用同一个：
@@ -165,7 +165,7 @@ docker run -d --name lingdawork-b --restart unless-stopped \
   -e LINGDAWORK_DEFAULT_PASSWORD='管理员密码至少8位且含字母和数字' \
   -e LINGDAWORK_DEFAULT_TIMEZONE=Asia/Shanghai \
   -e LINGDAWORK_CORS_ORIGINS=https://lingdawork.example.com \
-  ghcr.io/lingda-ai/lingdawork:latest
+  ghcr.io/lingdawork/lingdawork:latest
 ```
 
 仓库里还有一份 Compose，把数据库和两台 LingDaWork 放在同一个网络里，宿主机端口同样是 8088 和 8089：
@@ -214,9 +214,9 @@ curl -fsS http://127.0.0.1:8089/api/health
 
 ## 6. 在 Kubernetes 上安装
 
-机器已经在 Kubernetes 里时，用 Helm 一次装上三部分：带 pgvector 的 PostgreSQL、默认两个副本的 LingDaWork，以及对外的 Ingress。数据库是单副本，数据卷 20Gi，集群需要有默认的 StorageClass。要能拉取 `pgvector/pgvector:pg16` 和 `ghcr.io/lingda-ai/lingdawork:<版本>`。需要 Kubernetes 1.25 或更新版本，以及 Helm 3。参数说明写在 [deploy/helm/lingdawork/README_CN.md](../deploy/helm/lingdawork/README_CN.md)。Chart 不安装 HorizontalPodAutoscaler，副本数只通过 `replicaCount` 修改。
+机器已经在 Kubernetes 里时，用 Helm 一次装上三部分：带 pgvector 的 PostgreSQL、默认两个副本的 LingDaWork，以及对外的 Ingress。数据库是单副本，数据卷 20Gi，集群需要有默认的 StorageClass。要能拉取 `pgvector/pgvector:pg16` 和 `ghcr.io/lingdawork/lingdawork:<版本>`。需要 Kubernetes 1.25 或更新版本，以及 Helm 3。参数说明写在 [deploy/helm/lingdawork/README_CN.md](../deploy/helm/lingdawork/README_CN.md)。Chart 不安装 HorizontalPodAutoscaler，副本数只通过 `replicaCount` 修改。
 
-安装直接用线上包 `oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork`，不必克隆仓库。打 `v*` 标签时流水线推这个包。镜像 tag 是 `0.1.0` 这种形式。Helm 要求 chart 版本是 SemVer，所以同一次发布里 chart 版本写成 `0.1.0`。发布包里的 `appVersion` 已经是镜像 tag，安装命令不用再写 `image.tag`。要虚拟桌面、本地向量或 OCR 时，把 `image.tag` 设为 `<版本>-full`，并设 `shm.enabled=true`。改 chart 源码时仍用仓库目录 `deploy/helm/lingdawork`。LingDaWork 从 `0.1.0` 开始独立发版。
+安装直接用线上包 `oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork`，不必克隆仓库。打 `v*` 标签时流水线推这个包。镜像 tag 是 `0.1.0` 这种形式。Helm 要求 chart 版本是 SemVer，所以同一次发布里 chart 版本写成 `0.1.0`。发布包里的 `appVersion` 已经是镜像 tag，安装命令不用再写 `image.tag`。要虚拟桌面、本地向量或 OCR 时，把 `image.tag` 设为 `<版本>-full`，并设 `shm.enabled=true`。改 chart 源码时仍用仓库目录 `deploy/helm/lingdawork`。LingDaWork 从 `0.1.0` 开始独立发版。
 
 【插图 5】Kubernetes 里的三个部分
 
@@ -227,7 +227,7 @@ curl -fsS http://127.0.0.1:8089/api/health
 Chart 不保存口令，也不会根据 values 生成 Secret。线上包的默认值用下面这条命令查看：
 
 ```bash
-helm show values oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork --version 0.1.0
+helm show values oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork --version 0.1.0
 ```
 
 仓库里的 `deploy/helm/lingdawork/values.example.yaml` 是带注释的同一批参数，`secrets.example.yaml` 是口令样例。复制后改域名，占位符换成真实口令。填好的口令文件不要提交进仓库。
@@ -264,7 +264,7 @@ kubectl -n lingdawork create secret generic lingdawork-admin \
 kubectl -n lingdawork create secret tls lingdawork-tls \
   --cert=fullchain.pem --key=privkey.pem
 
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --set ingress.host=lingdawork.example.com
@@ -277,7 +277,7 @@ helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/ling
 更换对外域名时升级 release，并让 TLS 证书里的域名和 `ingress.host` 一致。跨域地址留空时会跟着这个域名走，不必再改 Deployment。关掉 TLS 时，把注解 `nginx.ingress.kubernetes.io/session-cookie-secure` 改成 `"false"`。
 
 ```bash
-helm upgrade lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --reuse-values \
@@ -306,7 +306,7 @@ curl -fsS http://127.0.0.1:8088/api/health
 数据库改用托管的 PostgreSQL 时，安装不要带上 chart 里的数据库。托管库需要事先提供 `vector`。`lingdawork-pg` 仍然提供库名、用户和口令。表结构仍由 LingDaWork 在启动时创建。
 
 ```bash
-helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade --install lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --set postgresql.enabled=false \
@@ -317,7 +317,7 @@ helm upgrade --install lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/ling
 ### 6.6 调整副本数
 
 ```bash
-helm upgrade lingdawork oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+helm upgrade lingdawork oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 \
   -n lingdawork \
   --reuse-values \
