@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/readme-banner.png" alt="LingDaWork Banner" width="600" />
+  <img src="docs/assets/readme-banner.png" alt="LingDaWork Banner" width="600" />
 </p>
 
 <p align="center">
@@ -8,10 +8,10 @@
 
 <p align="center">
   <a href="https://www.python.org/downloads/"><img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" /></a>
-  <a href="https://gitee.com/linzhengtong/LingDaWork-Community/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" /></a>
-  <a href="https://gitee.com/linzhengtong/LingDaWork-Community/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-orange" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" /></a>
+  <a href="releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-orange" /></a>
   <a href="https://github.com/astral-sh/ruff"><img alt="Code Style: Ruff" src="https://img.shields.io/badge/code%20style-ruff-000000?logo=ruff&logoColor=white" /></a>
-  <a href="https://gitee.com/linzhengtong/LingDaWork-Community"><img alt="Gitee" src="https://img.shields.io/badge/Gitee-LingDaWork-c71d23" /></a>
+  <a href="https://lingdawork.com"><img alt="Website" src="https://img.shields.io/badge/website-lingdawork.com-07C160" /></a>
 </p>
 
 <p align="center">
@@ -34,7 +34,7 @@
 
 Chat through the Web Dashboard, Feishu, DingTalk, QQ, WeChat, Telegram, Discord, WeCom, or programmatic HTTP/SSE/WebSocket. Extend capabilities with the **expert library**, **Connectors** (OAuth + MCP), and **ACP** integration for IDE workflows.
 
-> **Derivative notice**: LingDaWork is developed by [LingDa](https://gitee.com/linzhengtong/LingDaWork-Community) on top of Tencent Cloud's open-source [Octop](https://github.com/TencentCloud/Octop) (MIT License). The original copyright notice is retained in [LICENSE](LICENSE) and [NOTICE](NOTICE). The agent runtime keeps using the upstream octop-harness / octop-memory / octop-gateway / octop-browser libraries.
+> **Derivative notice**: LingDaWork is developed by [LingDa](https://lingdawork.com) on top of Tencent Cloud's open-source [Octop](https://github.com/TencentCloud/Octop) (MIT License). The original copyright notice is retained in [LICENSE](LICENSE) and [NOTICE](NOTICE). The agent runtime keeps using the upstream octop-harness / octop-memory / octop-gateway / octop-browser libraries.
 
 > **Editions**: this repository is the MIT community edition. The commercial enterprise edition (multi-tenant, SAML/SCIM, resource ACL, audit export, DLP, HA) is a separate private package built on the same core. See [docs/editions.md](docs/editions.md) for the boundary.
 
@@ -190,7 +190,7 @@ This roadmap may shift as the community grows; treat it as indicative only.
 
 **Option A — install from the Gitee Release (recommended)**
 
-1. Open the [v0.1.0 Release](https://gitee.com/linzhengtong/LingDaWork-Community/releases/tag/v0.1.0) and download `lingdawork-0.1.0-py3-none-any.whl` plus `SHA256SUMS.txt`.
+1. Open the [v0.1.0 Release](https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0) and download `lingdawork-0.1.0-py3-none-any.whl` plus `SHA256SUMS.txt`.
 2. Verify the SHA256 (optional but recommended):
 
 ```bash
@@ -210,8 +210,8 @@ lingdawork --version
 **Option B — run from source**
 
 ```bash
-git clone https://gitee.com/linzhengtong/LingDaWork-Community.git
-cd LingDaWork-Community
+git clone https://github.com/lingdawork/LingDaWork.git
+cd LingDaWork
 uv sync
 uv run lingdawork --version
 ```
@@ -256,10 +256,10 @@ docker run -d --name lingdawork \
   -v lingdawork-data:/data/.lingdawork \
   -e HOME=/data \
   -e LINGDAWORK_DEFAULT_PASSWORD="<strong-password-or-omit-for-setup-wizard>" \
-  ghcr.io/lingda-ai/lingdawork:0.1.0-lite
+  ghcr.io/lingdawork/lingdawork:0.1.0-lite
 ```
 
-The published image is a multi-arch OCI index (`linux/amd64` and `linux/arm64`). CI smoke-tests both architectures, and the build publishes an SBOM plus GitHub build provenance. The `-lite` image keeps the footprint small. It does **not** bundle the remote desktop, Chromium browser, local embeddings or OCR models. Use the published `ghcr.io/lingda-ai/lingdawork:0.1.0-full` (or `:full`) when you need those, or build the `full` variant locally with `--build-arg LINGDAWORK_IMAGE_VARIANT=full`.
+The published image is a multi-arch OCI index (`linux/amd64` and `linux/arm64`). CI smoke-tests both architectures, and the build publishes an SBOM plus GitHub build provenance. The `-lite` image keeps the footprint small. It does **not** bundle the remote desktop, Chromium browser, local embeddings or OCR models. Use the published `ghcr.io/lingdawork/lingdawork:0.1.0-full` (or `:full`) when you need those, or build the `full` variant locally with `--build-arg LINGDAWORK_IMAGE_VARIANT=full`.
 
 ```bash
 # Or build and start from source
@@ -280,7 +280,7 @@ docker run -d \
 
 Open `http://localhost:8088`. A valid `LINGDAWORK_DEFAULT_PASSWORD` creates the admin on first boot and writes credentials to `/data/.lingdawork/credential.txt`. If it is unset or rejected by the password policy, no admin is created — complete the setup wizard (unlock password in `/data/.lingdawork/lingdawork-login.txt`). Override the username via `LINGDAWORK_ADMIN_USERNAME`.
 
-The Helm chart for a shared PostgreSQL and multiple replicas is documented in [deploy/helm/lingdawork/README.md](deploy/helm/lingdawork/README.md). Install it from `oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork`.
+The Helm chart for a shared PostgreSQL and multiple replicas is documented in [deploy/helm/lingdawork/README.md](deploy/helm/lingdawork/README.md). Install it from `oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork`.
 
 > **Password policy:** at least 8 characters with letters and digits.
 
@@ -433,7 +433,7 @@ Full reference: **[docs/cli.md](docs/cli.md)**.
 After `lingdawork run`, open **http://127.0.0.1:8088**.
 
 <p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/readme-chat.png" alt="LingDaWork Web Dashboard" width="800" />
+  <img src="docs/assets/readme-chat.png" alt="LingDaWork Web Dashboard" width="800" />
   <br /><sub>Screenshot from LingDaWork 0.1.0 running locally. Model providers are configured in the admin console.</sub>
 </p>
 
@@ -576,23 +576,23 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 - **Discord** — join the English-speaking community: [discord.gg/QnWdhJxq9h](https://discord.gg/QnWdhJxq9h)
 
-### WeChat
+### WeChat Official Account
 
-Search for **腾讯LingDaWork** in WeChat, or scan:
-
-<p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/wechat-lingdawork.png" alt="WeChat search for 腾讯LingDaWork" width="480" />
-</p>
-
-### WeCom Customer Group (CN)
-
-For the customer WeCom support group, scan:
+Follow **林正深研** (the official LingDaWork content account) for releases, self-hosting guides and support.
 
 <p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/qrcode.png" alt="WeCom customer group QR code" width="220" />
+  <img src="docs/assets/wechat-lingdawork.png" alt="WeChat official account: 林正深研" width="480" />
 </p>
 
-> Please scan the QR code to join the group. For any questions or assistance, please contact the group admin directly.
+### WeCom Support Group
+
+To join the support group, scan:
+
+<p align="center">
+  <img src="docs/assets/qrcode.png" alt="WeCom support group QR code" width="220" />
+</p>
+
+> Ask anything in the group; for business enquiries contact `hello@lingdawork.com`.
 
 ## 📄 License
 
@@ -602,6 +602,6 @@ This project is licensed under the [MIT License](LICENSE).
 
 Thanks to all contributors:
 
-<a href="https://github.com/lingda-ai/lingdawork/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=lingda-ai/LingDaWork" />
+<a href="https://github.com/lingdawork/LingDaWork/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=lingdawork/LingDaWork" />
 </a>
