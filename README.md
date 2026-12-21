@@ -584,15 +584,7 @@ Follow **林正深研** (the official LingDaWork content account) for releases, 
   <img src="docs/assets/wechat-lingdawork.png" alt="WeChat official account: 林正深研" width="480" />
 </p>
 
-### WeCom Support Group
-
-To join the support group, scan:
-
-<p align="center">
-  <img src="docs/assets/qrcode.png" alt="WeCom support group QR code" width="220" />
-</p>
-
-> Ask anything in the group; for business enquiries contact `hello@lingdawork.com`.
+> Report problems via [Issues](https://github.com/lingdawork/LingDaWork/issues); anything else: `hello@lingdawork.com`.
 
 ## 📄 License
 

@@ -578,15 +578,7 @@ cd dashboard && npx tsc -b
   <img src="docs/assets/wechat-lingdawork.png" alt="公众号：林正深研" width="480" />
 </p>
 
-### 企业微信服务群
-
-如需加入服务群交流讨论，请扫码：
-
-<p align="center">
-  <img src="docs/assets/qrcode.png" alt="客户企业微信服务群二维码" width="220" />
-</p>
-
-> 进群后可直接提问；商务与合作请联系 `hello@lingdawork.com`。
+> 问题反馈请提 [Issue](https://github.com/lingdawork/LingDaWork/issues)；其他事宜联系 `hello@lingdawork.com`。
 
 ## 📄 许可证
 

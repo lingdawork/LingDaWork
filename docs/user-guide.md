@@ -469,12 +469,10 @@ LingDaWork 支持两个方向的 ACP 集成：
 **Q：如何升级？**
 - `lingdawork update`（若通过一键安装）；或从 GitHub Release / 源码重新安装后重启服务。
 
-**Q：如何加入客户企业微信服务群？**
-- 请扫描下方二维码加入：
+**Q：遇到问题去哪儿反馈？**
+- 提 [Issue](https://github.com/lingdawork/LingDaWork/issues)，或关注公众号 **林正深研** 获取更新与部署教程：
 
-![客户企业微信服务群二维码](assets/qrcode.png)
-
-> 二维码有效期至 **2026-08-03**，过期后请联系管理员更新。
+![公众号：林正深研](assets/wechat-lingdawork.png)
 
 ---
 
@@ -498,4 +496,4 @@ LingDaWork 支持两个方向的 ACP 集成：
 | 图 5.6 | 5.8 设置 | `use-06-settings.png` | 示意图（待实机重拍） | 应用设置页面 |
 | 图 5.7 | 5.9 远程桌面 | `use-07-remote-desktop.png` | 示意图（待实机重拍） | 远程桌面连接页 |
 | 图 5.8 | 5.9 浏览器 AI | `use-08-browser-ai.png` | 示意图（待实机重拍） | 浏览器 AI+ 会话页 |
-| 图 7.1 | 七、常见问题 | `qrcode.png` | 示意图（待实机重拍） | 客户企业微信服务群二维码（有效期至 2026-08-03） |
+| 图 7.1 | 七、常见问题 | `wechat-lingdawork.png` | 合成图（已替换） | 公众号「林正深研」引导图 |
