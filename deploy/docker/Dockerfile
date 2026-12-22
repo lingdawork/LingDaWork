@@ -85,9 +85,9 @@ FROM --platform=$TARGETPLATFORM python:3.12-slim AS runtime
 LABEL maintainer="LingDa"
 LABEL org.opencontainers.image.title="LingDaWork"
 LABEL org.opencontainers.image.description="Smarter self-hosted AI assistant — multi-user, multi-agent."
-LABEL org.opencontainers.image.source="https://gitee.com/linzhengtong/LingDaWork-Community"
-LABEL org.opencontainers.image.url="https://gitee.com/linzhengtong/LingDaWork-Community"
-LABEL org.opencontainers.image.documentation="https://gitee.com/linzhengtong/LingDaWork-Community#readme"
+LABEL org.opencontainers.image.source="https://github.com/lingdawork/LingDaWork"
+LABEL org.opencontainers.image.url="https://github.com/lingdawork/LingDaWork"
+LABEL org.opencontainers.image.documentation="https://github.com/lingdawork/LingDaWork#readme"
 LABEL org.opencontainers.image.vendor="LingDa"
 LABEL org.opencontainers.image.licenses="MIT"
 

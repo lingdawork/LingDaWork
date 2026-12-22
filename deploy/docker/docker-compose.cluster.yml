@@ -16,7 +16,7 @@
 
 services:
   lingdawork-a:
-    image: ghcr.io/lingda-ai/lingdawork:latest
+    image: ghcr.io/lingdawork/lingdawork:latest
     restart: unless-stopped
     ulimits:
       nofile:
@@ -48,7 +48,7 @@ services:
       - LINGDAWORK_DATABASE_URL=${LINGDAWORK_DATABASE_URL:-}
 
   lingdawork-b:
-    image: ghcr.io/lingda-ai/lingdawork:latest
+    image: ghcr.io/lingdawork/lingdawork:latest
     restart: unless-stopped
     ulimits:
       nofile:

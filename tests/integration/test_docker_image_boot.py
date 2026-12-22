@@ -285,7 +285,7 @@ def test_docker_image_runs_on_this_cpu_and_stays_disabled(docker_boot: Any) -> N
 
     Run on the machine that fails, for example an ARM FnOS host::
 
-        LINGDAWORK_TEST_IMAGE=ghcr.io/lingda-ai/lingdawork:1.0.2 \\
+        LINGDAWORK_TEST_IMAGE=ghcr.io/lingdawork/lingdawork:1.0.2 \\
             uv run pytest tests/integration/test_docker_image_boot.py -m live -q
 
     Exit 132 / ``Illegal instruction`` is the failure in issues #2190 and #2301.

@@ -68,9 +68,9 @@
 
 ### 2.2 安装（Release 制品 / 源码）
 
-**方式 A：从 Gitee Release 安装（推荐）**
+**方式 A：从 GitHub Release 安装（推荐）**
 
-1. 打开 [v0.1.0 Release](https://gitee.com/linzhengtong/LingDaWork-Community/releases/tag/v0.1.0)，下载 `lingdawork-0.1.0-py3-none-any.whl` 与 `SHA256SUMS.txt`。
+1. 打开 [v0.1.0 Release](https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0)，下载 `lingdawork-0.1.0-py3-none-any.whl` 与 `SHA256SUMS.txt`。
 2. 核对 SHA256（可选但建议）：
 
 ```bash
@@ -89,7 +89,7 @@ pip install lingdawork-0.1.0-py3-none-any.whl
 **方式 B：从源码运行**
 
 ```bash
-git clone https://gitee.com/linzhengtong/LingDaWork-Community.git
+git clone https://github.com/lingdawork/LingDaWork.git
 cd LingDaWork-Community
 uv sync
 uv run lingdawork --version
@@ -117,10 +117,10 @@ docker run -d --name lingdawork \
   -v lingdawork-data:/data/.lingdawork \
   -e HOME=/data \
   -e LINGDAWORK_DEFAULT_PASSWORD="<自定义强密码，留空则进入设置向导>" \
-  ghcr.io/lingda-ai/lingdawork:0.1.0-lite
+  ghcr.io/lingdawork/lingdawork:0.1.0-lite
 ```
 
-已发布镜像是多架构 OCI index（`linux/amd64`、`linux/arm64`），CI 对两种架构都做启动与健康检查；`-lite` 不包含远程桌面、Chromium 浏览器、本地向量与 OCR 模型；需要这些能力时直接使用已发布的 `ghcr.io/lingda-ai/lingdawork:0.1.0-full`（或 `:full`），也可以本地构建 `full` 变体。
+已发布镜像是多架构 OCI index（`linux/amd64`、`linux/arm64`），CI 对两种架构都做启动与健康检查；`-lite` 不包含远程桌面、Chromium 浏览器、本地向量与 OCR 模型；需要这些能力时直接使用已发布的 `ghcr.io/lingdawork/lingdawork:0.1.0-full`（或 `:full`），也可以本地构建 `full` 变体。
 
 ```bash
 # 或从源码构建并后台启动
@@ -469,12 +469,10 @@ LingDaWork 支持两个方向的 ACP 集成：
 **Q：如何升级？**
 - `lingdawork update`（若通过一键安装）；或从 GitHub Release / 源码重新安装后重启服务。
 
-**Q：如何加入客户企业微信服务群？**
-- 请扫描下方二维码加入：
+**Q：遇到问题去哪儿反馈？**
+- 提 [Issue](https://github.com/lingdawork/LingDaWork/issues)，或关注公众号 **林正深研** 获取更新与部署教程：
 
-![客户企业微信服务群二维码](assets/qrcode.png)
-
-> 二维码有效期至 **2026-08-03**，过期后请联系管理员更新。
+![公众号：林正深研](assets/wechat-lingdawork.png)
 
 ---
 
@@ -498,4 +496,4 @@ LingDaWork 支持两个方向的 ACP 集成：
 | 图 5.6 | 5.8 设置 | `use-06-settings.png` | 示意图（待实机重拍） | 应用设置页面 |
 | 图 5.7 | 5.9 远程桌面 | `use-07-remote-desktop.png` | 示意图（待实机重拍） | 远程桌面连接页 |
 | 图 5.8 | 5.9 浏览器 AI | `use-08-browser-ai.png` | 示意图（待实机重拍） | 浏览器 AI+ 会话页 |
-| 图 7.1 | 七、常见问题 | `qrcode.png` | 示意图（待实机重拍） | 客户企业微信服务群二维码（有效期至 2026-08-03） |
+| 图 7.1 | 七、常见问题 | `wechat-lingdawork.png` | 合成图（已替换） | 公众号「林正深研」引导图 |

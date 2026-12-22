@@ -58,8 +58,8 @@ RESTORE = [
     ("\x00P9\x00", "octop-gateway"),
     ("\x00PA\x00", "octop-browser"),
     ("\x00PB\x00", "octopbot"),
-    ("\x00PC\x00", "lingda-ai/LingDaWork"),
-    ("\x00PD\x00", "lingda-ai/lingdawork"),
+    ("\x00PC\x00", "lingdawork/LingDaWork"),
+    ("\x00PD\x00", "lingdawork/LingDaWork"),
 ]
 
 

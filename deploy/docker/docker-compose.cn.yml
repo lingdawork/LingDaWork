@@ -1,9 +1,9 @@
 # =============================================================================
 # LingDaWork — Docker Compose (China image mirror)
 #
-# Does not build locally. Use this when ghcr.io/lingda-ai/lingdawork cannot be
+# Does not build locally. Use this when ghcr.io/lingdawork/lingdawork cannot be
 # pulled. The image comes from the NJU GHCR mirror:
-# ghcr.nju.edu.cn/lingda-ai/lingdawork:latest
+# ghcr.nju.edu.cn/lingdawork/lingdawork:latest
 #
 # From the repository root:
 #   docker compose -f deploy/docker/docker-compose.cn.yml up -d
@@ -17,7 +17,7 @@
 
 services:
   lingdawork:
-    image: ghcr.nju.edu.cn/lingda-ai/lingdawork:latest
+    image: ghcr.nju.edu.cn/lingdawork/lingdawork:latest
     container_name: lingdawork
     restart: unless-stopped
     ulimits:

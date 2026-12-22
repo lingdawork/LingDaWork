@@ -12,7 +12,7 @@ This directory contains the Docker build and deployment assets for LingDaWork.
 | `../.dockerignore` | Build context ignore rules (applies to both Podman and BuildKit) |
 | `docker_build.sh` | Build image from source (BuildKit cache enabled by default) |
 | `docker-compose.yml` | One-command local / self-hosted deployment |
-| `docker-compose.cn.yml` | Same stack, pulls `ghcr.nju.edu.cn/lingda-ai/lingdawork:latest` (no local build) |
+| `docker-compose.cn.yml` | Same stack, pulls `ghcr.nju.edu.cn/lingdawork/lingdawork:latest` (no local build) |
 | `docker-compose.postgres.yml` | PostgreSQL (+ pgvector) for dual-backend dev/tests |
 | `docker-compose.cluster.yml` | Lab: one PostgreSQL and two LingDaWork processes with separate data directories |
 | `postgres/init-vector.sql` | Instance-level `CREATE EXTENSION vector` (initdb.d; **not** LingDaWork migrations) |
@@ -94,7 +94,7 @@ feature.
 
 Dependencies installed from the dashboard into a running container live in its
 writable layer and disappear when that container is recreated. Pull
-`ghcr.io/lingda-ai/lingdawork:<version>-full` (or build the default full variant)
+`ghcr.io/lingdawork/lingdawork:<version>-full` (or build the default full variant)
 instead of relying on runtime installation. Keep the `/data/.lingdawork` volume to
 preserve settings, knowledge indexes and the local embedding model cache. When
 upgrading, keep the `-full` suffix on the new tag: moving to `:<version>` or

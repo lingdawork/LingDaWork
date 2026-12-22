@@ -6,8 +6,8 @@
 
 ```bash
 # 镜像与 CLI 可用
-docker pull ghcr.io/lingda-ai/lingdawork:0.1.0-lite
-docker run --rm --entrypoint lingdawork ghcr.io/lingda-ai/lingdawork:0.1.0-lite --version
+docker pull ghcr.io/lingdawork/lingdawork:0.1.0-lite
+docker run --rm --entrypoint lingdawork ghcr.io/lingdawork/lingdawork:0.1.0-lite --version
 
 # 数据目录、端口、数据库
 install -d -m 700 /srv/lingdawork
@@ -82,14 +82,14 @@ docker inspect --format '{{index .RepoDigests 0}}' lingdawork
 # 升级前先备份
 docker exec lingdawork lingdawork backup create --include-chats
 
-docker pull ghcr.io/lingda-ai/lingdawork:0.1.0-lite
+docker pull ghcr.io/lingdawork/lingdawork:0.1.0-lite
 docker stop lingdawork && docker rm lingdawork
 docker run -d --name lingdawork \
   -p 8088:8088 --shm-size=1g \
   -v lingdawork-data:/data/.lingdawork \
   -e HOME=/data \
   -e LINGDAWORK_DEFAULT_PASSWORD='<strong-password>' \
-  ghcr.io/lingda-ai/lingdawork:0.1.0-lite
+  ghcr.io/lingdawork/lingdawork:0.1.0-lite
 
 bash scripts/ops_smoke.sh --home /var/lib/docker/volumes/lingdawork-data/_data
 ```
@@ -103,7 +103,7 @@ bash scripts/ops_smoke.sh --home /var/lib/docker/volumes/lingdawork-data/_data
 helm history lingdawork -n lingdawork
 
 helm upgrade lingdawork \
-  oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork \
+  oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork \
   --version 0.1.0 -n lingdawork \
   --set image.tag=0.1.0 \
   --atomic --wait --timeout 15m
@@ -150,7 +150,7 @@ docker stop lingdawork
 docker run --rm --entrypoint lingdawork \
   -v lingdawork-data:/data/.lingdawork \
   -e HOME=/data \
-  ghcr.io/lingda-ai/lingdawork:0.1.0-full \
+  ghcr.io/lingdawork/lingdawork:0.1.0-full \
   backup restore /data/.lingdawork/backups/<archive>.tar.gz --yes
 docker start lingdawork
 ```

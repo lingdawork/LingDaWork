@@ -3,7 +3,7 @@
 > 安装、升级与发布请以新仓为准；本页中的 Gitee 与 `ghcr.io/lingda-ai` 地址均为历史地址。
 
 <p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/readme-banner-zh.png" alt="LingDaWork Banner" width="600" />
+  <img src="docs/assets/readme-banner-zh.png" alt="LingDaWork Banner" width="600" />
 </p>
 
 <p align="center">
@@ -12,10 +12,9 @@
 
 <p align="center">
   <a href="https://www.python.org/downloads/"><img alt="Python 3.12+" src="https://img.shields.io/badge/python-3.12%2B-blue?logo=python&logoColor=white" /></a>
-  <a href="https://gitee.com/linzhengtong/LingDaWork-Community/blob/main/LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" /></a>
-  <a href="https://gitee.com/linzhengtong/LingDaWork-Community/releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-orange" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-green" /></a>
+  <a href="releases"><img alt="Version" src="https://img.shields.io/badge/version-0.1.0-orange" /></a>
   <a href="https://github.com/astral-sh/ruff"><img alt="Code Style: Ruff" src="https://img.shields.io/badge/code%20style-ruff-000000?logo=ruff&logoColor=white" /></a>
-  <a href="https://gitee.com/linzhengtong/LingDaWork-Community"><img alt="Gitee" src="https://img.shields.io/badge/Gitee-LingDaWork-c71d23" /></a>
 </p>
 
 <p align="center">
@@ -38,7 +37,7 @@
 
 借助飞书、钉钉、QQ、微信、企业微信或 HTTP/SSE/WebSocket API 与任意 Agent 对话；通过**专家库**一键创建专业角色，通过 **Connector**（OAuth + MCP）接入外部服务，通过 **ACP** 与 IDE / 终端 AI 工具双向协作。
 
-> **衍生说明**：LingDaWork 由 [灵搭（LingDa）](https://gitee.com/linzhengtong/LingDaWork-Community) 基于腾讯云开源项目 [Octop](https://github.com/TencentCloud/Octop)（MIT License）二次开发，保留原始版权声明（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）。Agent 运行时继续复用上游库 octop-harness / octop-memory / octop-gateway / octop-browser。
+> **衍生说明**：LingDaWork 由个人开发者项目 **LingDa** 基于腾讯云开源项目 [Octop](https://github.com/TencentCloud/Octop)（MIT License）二次开发，保留原始版权声明（见 [LICENSE](LICENSE) 与 [NOTICE](NOTICE)）。Agent 运行时继续复用上游库 octop-harness / octop-memory / octop-gateway / octop-browser。
 
 ## ✨ 亮点
 
@@ -192,9 +191,9 @@ LingDaWork 支持两个方向的 ACP 集成：
 
 ### 1. 安装
 
-**方式 A：从 Gitee Release 安装（推荐）**
+**方式 A：从 GitHub Release 安装（推荐）**
 
-1. 打开 [v0.1.0 Release](https://gitee.com/linzhengtong/LingDaWork-Community/releases/tag/v0.1.0)，下载 `lingdawork-0.1.0-py3-none-any.whl` 与 `SHA256SUMS.txt`。
+1. 打开 [v0.1.0 Release](https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0)，下载 `lingdawork-0.1.0-py3-none-any.whl` 与 `SHA256SUMS.txt`。
 2. 核对 SHA256（可选但建议）：
 
 ```bash
@@ -214,15 +213,15 @@ lingdawork --version
 **方式 B：从源码运行**
 
 ```bash
-git clone https://gitee.com/linzhengtong/LingDaWork-Community.git
-cd LingDaWork-Community
+git clone https://github.com/lingdawork/LingDaWork.git
+cd LingDaWork
 uv sync
 uv run lingdawork --version
 ```
 
-**桌面客户端**：0.1.0 已在 [GitHub Release](https://github.com/lingda-ai/LingDaWork/releases/tag/v0.1.0) 提供 macOS（arm64 / x64，dmg + zip）、Windows（arm64 / x64，exe）、Linux（arm64 / x64，deb / rpm）以及 6 个 portable zip。安装包**未签名、未公证**，macOS Gatekeeper 与 Windows SmartScreen 会拦截，需手动允许；校验值见 `SHA256SUMS-desktop.txt`。
+**桌面客户端**：0.1.0 已在 [GitHub Release](https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0) 提供 macOS（arm64 / x64，dmg + zip）、Windows（arm64 / x64，exe）、Linux（arm64 / x64，deb / rpm）以及 6 个 portable zip。安装包**未签名、未公证**，macOS Gatekeeper 与 Windows SmartScreen 会拦截，需手动允许；校验值见 `SHA256SUMS-desktop.txt`。
 
-> Gitee 单个发行版附件上限为 100MB，桌面安装包超过该限制，因此桌面包只放在 GitHub；Gitee Release 提供 Python wheel/sdist 与校验文件。
+> Python 制品与桌面安装包都在同一个 Release 页面，校验值见 `SHA256SUMS.txt` 与 `SHA256SUMS-desktop.txt`。
 
 ### 2. 初始化
 
@@ -260,10 +259,10 @@ docker run -d --name lingdawork \
   -v lingdawork-data:/data/.lingdawork \
   -e HOME=/data \
   -e LINGDAWORK_DEFAULT_PASSWORD="<自定义强密码，留空则进入设置向导>" \
-  ghcr.io/lingda-ai/lingdawork:0.1.0-lite
+  ghcr.io/lingdawork/lingdawork:0.1.0-lite
 ```
 
-已发布镜像是多架构 OCI index（`linux/amd64`、`linux/arm64`），CI 对两种架构都做启动与健康检查，并附带 SBOM 与 GitHub 构建来源证明。`-lite` 镜像体积更小；不包含远程桌面、Chromium 浏览器、本地向量与 OCR 模型。需要这些能力时直接使用已发布的 `ghcr.io/lingda-ai/lingdawork:0.1.0-full`（或 `:full`），也可以本地构建 `full` 变体。
+已发布镜像是多架构 OCI index（`linux/amd64`、`linux/arm64`），CI 对两种架构都做启动与健康检查，并附带 SBOM 与 GitHub 构建来源证明。`-lite` 镜像体积更小；不包含远程桌面、Chromium 浏览器、本地向量与 OCR 模型。需要这些能力时直接使用已发布的 `ghcr.io/lingdawork/lingdawork:0.1.0-full`（或 `:full`），也可以本地构建 `full` 变体。
 
 ```bash
 # 或从源码构建并启动
@@ -284,7 +283,7 @@ docker run -d \
 
 打开 `http://localhost:8088`。`LINGDAWORK_DEFAULT_PASSWORD` 合格时首次启动会创建管理员，并把凭据写入 `/data/.lingdawork/credential.txt`。未设置或密码被策略拒绝时不自动建账号，打开页面走设置向导（向导口令在 `/data/.lingdawork/lingdawork-login.txt`）。可通过 `LINGDAWORK_ADMIN_USERNAME` 覆盖用户名。
 
-共用 PostgreSQL、多副本的 Kubernetes 安装说明在 [deploy/helm/lingdawork/README_CN.md](deploy/helm/lingdawork/README_CN.md)。安装地址是 `oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork`。
+共用 PostgreSQL、多副本的 Kubernetes 安装说明在 [deploy/helm/lingdawork/README_CN.md](deploy/helm/lingdawork/README_CN.md)。安装地址是 `oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork`。
 
 > **密码策略：** 至少 8 位，且同时包含字母和数字。
 
@@ -433,7 +432,7 @@ OpenAI 兼容 API、DashScope（千问）、Ollama 等预设 — 在控制台或
 `lingdawork run` 启动后访问 **http://127.0.0.1:8088**。
 
 <p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/readme-chat-zh.png" alt="LingDaWork Web 控制台" width="800" />
+  <img src="docs/assets/readme-chat-zh.png" alt="LingDaWork Web 控制台" width="800" />
   <br /><sub>截图来自 LingDaWork 0.1.0 本地实际运行；模型供应商在管理控制台配置。</sub>
 </p>
 
@@ -574,23 +573,15 @@ cd dashboard && npx tsc -b
 
 ## 💬 社区
 
-### 微信
+### 公众号
 
-微信搜一搜「腾讯LingDaWork」，或扫码：
-
-<p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/wechat-lingdawork.png" alt="微信搜一搜腾讯LingDaWork" width="480" />
-</p>
-
-### 客户企业微信群
-
-如需加入客户企业微信服务群，请扫码：
+关注公众号 **林正深研**（LingDaWork 官方内容号），获取版本更新、自托管部署教程与服务信息。
 
 <p align="center">
-  <img src="https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/docs/assets/qrcode.png" alt="客户企业微信服务群二维码" width="220" />
+  <img src="docs/assets/wechat-lingdawork.png" alt="公众号：林正深研" width="480" />
 </p>
 
-> 请扫码进入工作群，如有任何疑问或需求，请直接联系群管理员对接处理。
+> 问题反馈请提 [Issue](https://github.com/lingdawork/LingDaWork/issues)；也可以在公众号「林正深研」留言。
 
 ## 📄 许可证
 
@@ -600,6 +591,6 @@ cd dashboard && npx tsc -b
 
 感谢所有贡献者：
 
-<a href="https://github.com/lingda-ai/lingdawork/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=lingda-ai/LingDaWork" />
+<a href="https://github.com/lingdawork/LingDaWork/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=lingdawork/LingDaWork" />
 </a>

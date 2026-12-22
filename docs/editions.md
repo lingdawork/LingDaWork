@@ -21,7 +21,7 @@ depends on `lingdawork` and registers a `lingdawork.extensions` entry point. The
 community image does not contain the enterprise package.
 
 ```bash
-# Community — install the wheel from the Gitee Release
+# Community — install the wheel from the GitHub Release
 pip install lingdawork-0.1.0-py3-none-any.whl
 
 # Enterprise (private wheel delivered with the contract; not on PyPI)

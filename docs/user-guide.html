@@ -197,9 +197,9 @@ img {
 <li>需要可访问外网，用于下载 Release 制品与依赖。</li>
 </ul>
 <h3 id="h2-2">2.2 安装（Release 制品 / 源码）</h3>
-<p><strong>方式 A：从 Gitee Release 安装（推荐）</strong></p>
+<p><strong>方式 A：从 GitHub Release 安装（推荐）</strong></p>
 <ol>
-<li>打开 <a href="https://gitee.com/linzhengtong/LingDaWork-Community/releases/tag/v0.1.0">v0.1.0 Release</a>，下载 <code>lingdawork-0.1.0-py3-none-any.whl</code> 与 <code>SHA256SUMS.txt</code>。</li>
+<li>打开 <a href="https://github.com/lingdawork/LingDaWork/releases/tag/v0.1.0">v0.1.0 Release</a>，下载 <code>lingdawork-0.1.0-py3-none-any.whl</code> 与 <code>SHA256SUMS.txt</code>。</li>
 <li>核对 SHA256（可选但建议）：</li>
 </ol>
 <pre><code class="language-bash">sha256sum lingdawork-0.1.0-py3-none-any.whl
@@ -213,7 +213,7 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install lingdawork-0.1.0-py3-none-any.whl
 </code></pre>
 <p><strong>方式 B：从源码运行</strong></p>
-<pre><code class="language-bash">git clone https://gitee.com/linzhengtong/LingDaWork-Community.git
+<pre><code class="language-bash">git clone https://github.com/lingdawork/LingDaWork.git
 cd LingDaWork-Community
 uv sync
 uv run lingdawork --version
@@ -234,9 +234,9 @@ lingdawork run --help
   -v lingdawork-data:/data/.lingdawork \
   -e HOME=/data \
   -e LINGDAWORK_DEFAULT_PASSWORD="&lt;自定义强密码，留空则进入设置向导&gt;" \
-  ghcr.io/lingda-ai/lingdawork:0.1.0-lite
+  ghcr.io/lingdawork/lingdawork:0.1.0-lite
 </code></pre>
-<p>已发布镜像是多架构 OCI index（<code>linux/amd64</code>、<code>linux/arm64</code>），CI 对两种架构都做启动与健康检查；<code>-lite</code> 不包含远程桌面、Chromium 浏览器、本地向量与 OCR 模型；需要这些能力时直接使用已发布的 <code>ghcr.io/lingda-ai/lingdawork:0.1.0-full</code>（或 <code>:full</code>），也可以本地构建 <code>full</code> 变体。</p>
+<p>已发布镜像是多架构 OCI index（<code>linux/amd64</code>、<code>linux/arm64</code>），CI 对两种架构都做启动与健康检查；<code>-lite</code> 不包含远程桌面、Chromium 浏览器、本地向量与 OCR 模型；需要这些能力时直接使用已发布的 <code>ghcr.io/lingdawork/lingdawork:0.1.0-full</code>（或 <code>:full</code>），也可以本地构建 <code>full</code> 变体。</p>
 <pre><code class="language-bash"># 或从源码构建并后台启动
 docker compose -f deploy/docker/docker-compose.yml up -d
 

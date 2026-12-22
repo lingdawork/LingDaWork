@@ -2,7 +2,7 @@ name: Helm Publish
 
 # 版本标签 v* 上把 deploy/helm/lingdawork 打成包，推到与镜像相同的 GHCR。
 # 不另建 HTTP Helm 仓库。安装地址：
-#   oci://ghcr.io/lingda-ai/lingdawork/charts/lingdawork
+#   oci://ghcr.io/lingdawork/lingdawork/charts/lingdawork
 #
 # Chart 源码仍在仓库里。克隆后用目录安装；没有仓库的机器用上面的 OCI 地址。
 # 推送时改写版本，不把改写提交回 git：

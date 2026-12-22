@@ -25,7 +25,7 @@ def test_split_tag_accepts_with_or_without_v() -> None:
 def test_render_download_section_matches_github_asset_names() -> None:
     mod = _load()
     body = mod.render_download_section("0.9.31")
-    base = "https://github.com/lingda-ai/LingDaWork/releases/download/v0.9.31"
+    base = "https://github.com/lingdawork/LingDaWork/releases/download/v0.9.31"
     assert f"{base}/LingDaWork-desktop-windows-amd64-0.9.31.exe" in body
     assert f"{base}/LingDaWork-desktop-windows-arm64-0.9.31.exe" in body
     assert f"{base}/LingDaWork-portable-windows-amd64-0.9.31.zip" in body
@@ -45,8 +45,8 @@ def test_render_download_section_matches_github_asset_names() -> None:
     assert f"{base}/LingDaWork-fnos-docker-lite-0.9.31.fpk" in body
     assert f"{base}/LingDaWork-fnos-native-amd64-0.9.31.fpk" in body
     assert f"{base}/LingDaWork-fnos-native-arm64-0.9.31.fpk" in body
-    assert "ghcr.io/lingda-ai/lingdawork:0.9.31` (`:latest`)" in body
-    assert "ghcr.io/lingda-ai/lingdawork:0.9.31-full" in body
+    assert "ghcr.io/lingdawork/lingdawork:0.9.31` (`:latest`)" in body
+    assert "ghcr.io/lingdawork/lingdawork:0.9.31-full" in body
     assert "-full-0.9.31." not in body
     assert "browser extra only" in body
     assert "Docker lite (x86 and ARM)" in body
@@ -67,8 +67,8 @@ def test_patch_release_body_drops_unpublished_fnos_packages() -> None:
     ]
     patched = mod.patch_release_body(body, "0.9.31", present)
     assert "LingDaWork-fnos-docker-lite-0.9.31.fpk" not in patched
-    assert "ghcr.io/lingda-ai/lingdawork:0.9.31` (`:latest`)" not in patched
-    assert "ghcr.io/lingda-ai/lingdawork:0.9.31-full" in patched
+    assert "ghcr.io/lingdawork/lingdawork:0.9.31` (`:latest`)" not in patched
+    assert "ghcr.io/lingdawork/lingdawork:0.9.31-full" in patched
     assert "LingDaWork-fnos-docker-0.9.31.fpk" in patched
     assert "LingDaWork-fnos-native-amd64-0.9.31.fpk" in patched
     assert "Native ARM64" not in patched
@@ -83,8 +83,8 @@ def test_patch_release_body_keeps_lite_when_its_package_shipped() -> None:
     names = [filename for filename, _label in mod.fnos_assets("0.9.31")]
     patched = mod.patch_release_body(body, "v0.9.31", names)
     assert patched == body if body.endswith("\n") else patched == body + "\n"
-    assert "ghcr.io/lingda-ai/lingdawork:0.9.31` (`:latest`)" in patched
-    assert "ghcr.io/lingda-ai/lingdawork:0.9.31-full" in patched
+    assert "ghcr.io/lingdawork/lingdawork:0.9.31` (`:latest`)" in patched
+    assert "ghcr.io/lingdawork/lingdawork:0.9.31-full" in patched
 
 
 def test_download_links_follow_the_fork(monkeypatch) -> None:
@@ -94,4 +94,4 @@ def test_download_links_follow_the_fork(monkeypatch) -> None:
     mod = _load()
     body = mod.render_download_section("1.0.3b1")
     assert "https://github.com/liukewia/LingDaWork/releases/download/v1.0.3b1/" in body
-    assert "https://github.com/lingda-ai/LingDaWork/" not in body
+    assert "https://github.com/lingdawork/LingDaWork/" not in body

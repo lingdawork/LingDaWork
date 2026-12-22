@@ -10,9 +10,11 @@
 
 | 平台 | 命令 |
 |------|------|
-| macOS / Linux | `curl -fsSL https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/scripts/install.sh \| bash` |
-| Windows (PowerShell) | `irm https://gitee.com/linzhengtong/LingDaWork-Community/raw/main/scripts/install.ps1 \| iex` |
-| Windows (cmd) | 下载 `…/lingdawork/scripts/install.bat` 后运行，或使用下方本地脚本 |
+| macOS / Linux | `curl -fsSL https://raw.githubusercontent.com/lingdawork/LingDaWork/main/scripts/install.sh \| bash` |
+| Windows (PowerShell) | `irm https://raw.githubusercontent.com/lingdawork/LingDaWork/main/scripts/install.ps1 \| iex` |
+| Windows (cmd) | 下载 [install.bat](https://raw.githubusercontent.com/lingdawork/LingDaWork/main/scripts/install.bat) 后运行，或使用下方本地脚本 |
+
+> 安装脚本一律以本仓库 `scripts/` 为准，不依赖任何站点域名；域名可用后再换回短地址。
 
 ### 本地脚本（仓库内）
 
@@ -55,7 +57,7 @@ Windows PowerShell 等价参数：`-Version`、`-FromRelease`、`-FromPypi`、`-
 | `LINGDAWORK_REPO` | `--from-source` 无本地目录时的 git 克隆地址 |
 | `LINGDAWORK_PYPI_MIRROR` | PyPI 镜像（与 `--mirror` 等效） |
 | `LINGDAWORK_RELEASE_VERSION` | Release 回退版本，默认脚本内置的 `0.1.0` |
-| `LINGDAWORK_RELEASE_REPO` | Release 仓库地址，默认 `https://github.com/lingda-ai/LingDaWork` |
+| `LINGDAWORK_RELEASE_REPO` | Release 仓库地址，默认 `https://github.com/lingdawork/LingDaWork` |
 | `LINGDAWORK_RELEASE_API` | GitHub latest-release API，默认官方 API |
 | `PLAYWRIGHT_DOWNLOAD_HOST` | Playwright 浏览器下载镜像（仅 `--extras browser`） |
 
