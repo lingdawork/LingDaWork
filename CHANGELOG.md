@@ -7,6 +7,7 @@
 ## [Unreleased]
 
 ### 新增
+- 知识库新增**检索调试台**：在文档工具栏打开“检索测试”，用与聊天完全相同的 embedding、向量检索、图谱扩展和重排链路做只读预演，返回每条段落的向量分、重排分、来源（向量/图谱）与总耗时，用于排查“召回不到/召回错了”。新增 `POST /api/knowledge-bases/{kb_id}/retrieval-preview`，说明见 [docs/knowledge-retrieval.md](docs/knowledge-retrieval.md)。
 - 新增可选的 Prometheus 文本指标端点 `GET /api/metrics`：设置 `LINGDAWORK_METRICS_TOKEN` 后启用，使用 Bearer 令牌鉴权；未设置时端点返回 404。指标仅包含低基数进程计数，不暴露用户、Agent 或租户标识。
 - Compose 与 Helm 增加指标令牌配置入口；Helm 通过 `metrics.enabled` 和 `metrics.existingSecret` 从 Secret 注入，不在 values 中保存令牌。
 - 桌面构建支持条件签名：配置 macOS Developer ID / Apple 公证凭据或 Windows 代码签名证书后自动签名并校验；未配置时保持原有的未签名构建。

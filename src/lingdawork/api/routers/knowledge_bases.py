@@ -73,6 +73,7 @@ from lingdawork.infra.knowledge.rerank import (
     get_rerank_capability,
     set_rerank_settings,
 )
+from lingdawork.infra.knowledge.retrieve import preview_retrieval
 from lingdawork.infra.knowledge.service import (
     MAX_BASES_PER_OWNER,
     MAX_DOCS_PER_KB,
@@ -283,6 +284,14 @@ class UpdateBaseBody(BaseModel):
     )
 
 
+class RetrievalPreviewBody(BaseModel):
+    query: str = Field(min_length=1, max_length=2000, description="Question to retrieve for.")
+    k: int = Field(default=5, ge=1, le=20, description="Passages to return.")
+    include_graph: bool = Field(
+        default=True, description="Include graph-linked passages and extracted facts."
+    )
+
+
 class RenameDocumentBody(BaseModel):
     new_name: str = Field(min_length=1, max_length=255, description="New document or folder name.")
 
@@ -474,7 +483,9 @@ def _map_knowledge_error(
         # Report that instead of the generic prerequisite error, which told the user
         # nothing they could act on and sent them into a retry loop.
         if "restart the server" in text:
-            return LingDaWorkError.localized(ErrorCode.KNOWLEDGE_PREREQUISITES_RESTART_REQUIRED, locale)
+            return LingDaWorkError.localized(
+                ErrorCode.KNOWLEDGE_PREREQUISITES_RESTART_REQUIRED, locale
+            )
         if any(
             kw in text
             for kw in (
@@ -1023,6 +1034,41 @@ async def get_base(
             _knowledge_service(server).get_readable_base(
                 kb_id, actor_user_id=user.id, is_admin=_is_admin(user)
             ),
+        )
+    except Exception as exc:
+        raise _map_knowledge_error(
+            exc, locale=resolve_request_locale(request), server=server
+        ) from exc
+
+
+@router.post(
+    "/{kb_id}/retrieval-preview",
+    summary="Preview retrieval for a knowledge base",
+    description=(
+        "Runs the same embedding, vector search, graph expansion and rerank path used "
+        "in chat, and returns ranked passages with vector/rerank scores and timing. "
+        "Read-only: it does not write an index or a chat message."
+    ),
+)
+async def retrieval_preview(
+    kb_id: str,
+    body: RetrievalPreviewBody,
+    request: Request,
+    server: LingDaWorkServer = Depends(get_server),
+    user: User = Depends(current_user),
+) -> dict[str, Any]:
+    try:
+        base = _knowledge_service(server).get_readable_base(
+            kb_id, actor_user_id=user.id, is_admin=_is_admin(user)
+        )
+        assert server.services is not None
+        return await asyncio.to_thread(
+            preview_retrieval,
+            server.services,
+            base=base,
+            query=body.query,
+            k=body.k,
+            include_graph=body.include_graph,
         )
     except Exception as exc:
         raise _map_knowledge_error(

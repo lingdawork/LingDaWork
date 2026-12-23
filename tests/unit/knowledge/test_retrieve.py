@@ -178,6 +178,51 @@ def test_retrieve_context_uses_saved_defaults(tmp_path, monkeypatch) -> None:
     assert "Apollo timeline" in _retrieve(services, owner, base, k=2, char_budget=1000)
 
 
+def test_preview_retrieval_returns_scores_and_graph_source(tmp_path, monkeypatch) -> None:
+    services, _owner, base = _graph_services(tmp_path, monkeypatch)
+    services.settings_repo.set("knowledge_graph_enabled", "true")
+
+    result = retrieve_module.preview_retrieval(services, base=base, query="Who funds Apollo?", k=4)
+
+    assert result["query"] == "Who funds Apollo?"
+    assert result["k"] == 4
+    assert result["documents_searched"] == 1
+    assert result["elapsed_ms"] >= 0
+    assert result["rerank"]["enabled"] is False
+    assert result["graph"]["enabled"] is True
+    assert result["graph"]["facts"] == [
+        "Apollo -> is funded by -> Finance Board: The board signs off."
+    ]
+    assert len(result["passages"]) == 4
+    assert result["passages"][0]["source"] == "vector"
+    assert result["passages"][0]["vector_score"] > 0.9
+    assert result["passages"][-1]["source"] == "graph"
+    assert result["passages"][-1]["filename"] == "plan.md"
+
+
+def test_preview_retrieval_without_graph_keeps_vector_order(tmp_path, monkeypatch) -> None:
+    services, _owner, base = _graph_services(tmp_path, monkeypatch)
+
+    result = retrieve_module.preview_retrieval(
+        services, base=base, query="Who funds Apollo?", k=2, include_graph=False
+    )
+
+    assert result["graph"] == {"enabled": False, "facts": []}
+    assert [item["source"] for item in result["passages"]] == ["vector", "vector"]
+    assert [item["filename"] for item in result["passages"]] == ["plan.md", "plan.md"]
+
+
+def test_preview_retrieval_requires_a_query(tmp_path, monkeypatch) -> None:
+    services, _owner, base = _graph_services(tmp_path, monkeypatch)
+
+    try:
+        retrieve_module.preview_retrieval(services, base=base, query="  ")
+    except ValueError as exc:
+        assert "non-empty query" in str(exc)
+    else:
+        raise AssertionError("empty query should be rejected")
+
+
 def test_retrieve_context_adds_graph_passage_and_relations(tmp_path, monkeypatch) -> None:
     services, owner, base = _graph_services(tmp_path, monkeypatch)
     services.settings_repo.set("knowledge_graph_enabled", "true")

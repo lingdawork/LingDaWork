@@ -53,7 +53,7 @@ Chat through the Web Dashboard, Feishu, DingTalk, QQ, WeChat, Telegram, Discord,
 | 🔌 | **Connector ecosystem** | Built-in OAuth / MCP connectors (Tencent Docs, Tencent Meeting, Notion, TickTick, Feishu, …) plus custom MCP servers — [supported connectors](docs/connectors.md) |
 | 💾 | **Pluggable workspace backends** | Local disk, Docker sandbox, PostgreSQL, or COS/S3 for agent files — separate from the control-plane DB |
 | 🧠 | **Portable memory** | Powered by [Octop Memory](https://github.com/TencentCloud/octop-memory); memory migrates with the workspace |
-| 📚 | **Knowledge base** | RAG over your documents; share corpora within a deployment and ground answers in your private data |
+| 📚 | **Knowledge base** | RAG over your documents; share corpora within a deployment and ground answers in your private data — [retrieval debugger](docs/knowledge-retrieval.md) |
 | 🧩 | **Plugins** | Extend LingDaWork with third-party plugins; bundled plugins are seeded and toggled on demand |
 | ↔️ | **ACP bidirectional** | `lingdawork acp` for IDE/terminal AI; delegate to OpenCode / Claude Code with permission gates |
 | 💻 | **Terminal AI+** | Interactive shell in the browser — AI-assisted command execution and troubleshooting |

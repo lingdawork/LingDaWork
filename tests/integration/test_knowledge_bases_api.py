@@ -70,6 +70,61 @@ async def test_advanced_settings_permission_round_trip_and_validation(env: Any) 
     assert {key: data[key] for key in payload} == payload
 
 
+async def test_retrieval_preview_runs_through_the_route(
+    env: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from lingdawork.api.routers import knowledge_bases as router
+
+    client, _server, admin_auth = env
+    seen: dict[str, Any] = {}
+
+    class FakeKnowledgeService:
+        def get_readable_base(self, kb_id: str, **_kwargs: Any) -> dict[str, Any]:
+            return {"id": kb_id, "name": "售后知识库"}
+
+    def fake_preview(services: Any, **kwargs: Any) -> dict[str, Any]:
+        seen["services"] = services
+        seen.update(kwargs)
+        return {
+            "query": kwargs["query"],
+            "k": kwargs["k"],
+            "candidate_count": kwargs["k"],
+            "documents_searched": 0,
+            "passages": [],
+            "graph": {"enabled": False, "facts": []},
+            "rerank": {"enabled": False, "usable": False, "model": ""},
+            "elapsed_ms": 1.2,
+        }
+
+    monkeypatch.setattr(router, "_knowledge_service", lambda _server: FakeKnowledgeService())
+    monkeypatch.setattr(router, "preview_retrieval", fake_preview)
+    response = await client.post(
+        "/api/knowledge-bases/kb-1/retrieval-preview",
+        headers=admin_auth,
+        json={"query": "退款多久到账", "k": 3, "include_graph": False},
+    )
+
+    assert response.status_code == 200, response.text
+    assert response.json()["query"] == "退款多久到账"
+    assert seen["base"] == {"id": "kb-1", "name": "售后知识库"}
+    assert seen["query"] == "退款多久到账"
+    assert seen["k"] == 3
+    assert seen["include_graph"] is False
+    assert seen["services"] is not None
+
+
+async def test_retrieval_preview_rejects_an_empty_query(env: Any) -> None:
+    client, _server, admin_auth = env
+
+    response = await client.post(
+        "/api/knowledge-bases/kb-1/retrieval-preview",
+        headers=admin_auth,
+        json={"query": ""},
+    )
+
+    assert response.status_code == 422, response.text
+
+
 async def test_embedding_options_require_knowledge_settings(env: Any) -> None:
     client, _server, admin_auth = env
     page_auth = await create_user(client, admin_auth, username="kb_options_user")

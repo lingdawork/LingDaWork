@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections.abc import Sequence
 from typing import Any
 
@@ -66,6 +67,112 @@ async def retrieve_context(
     except Exception:
         logger.warning("knowledge retrieval skipped for user=%s", user_id, exc_info=True)
         return ""
+
+
+def preview_retrieval(
+    services: Any,
+    *,
+    base: Any,
+    query: str,
+    k: int = 5,
+    include_graph: bool = True,
+) -> dict[str, Any]:
+    """Return the passages a chat turn would retrieve, with scores and timing.
+
+    This is the read-only diagnostic behind the knowledge-base retrieval console.
+    It deliberately uses the same ranking, graph expansion and rerank path as
+    ``retrieve_context`` so tuning here reflects what the model will actually see.
+    """
+    started = time.perf_counter()
+    cleaned = (query or "").strip()
+    if not cleaned:
+        raise ValueError("retrieval preview requires a non-empty query")
+    limit = max(1, min(int(k), 20))
+    assert_knowledge_usable(services.settings_repo.get, getattr(services, "provider_repo", None))
+    query_vectors = embed_knowledge_texts(services, [cleaned])
+    if not query_vectors:
+        raise RuntimeError("embedding model returned no query vector")
+
+    ready_documents = {
+        document.id: document
+        for document in services.knowledge_repo.list_documents(base.id)
+        if document.status == "ready" and not document.is_dir
+    }
+    rerank = get_rerank_capability(
+        services.settings_repo.get, getattr(services, "provider_repo", None)
+    )
+    fetch_k = candidate_count(limit) if rerank["usable"] else limit
+    ranked: list[tuple[Any, Hit, Any]] = []
+    if ready_documents:
+        hits = open_knowledge_index(services, base.id).search(
+            query_vectors[0], k=fetch_k, doc_ids=ready_documents.keys()
+        )
+        ranked = [(base, hit, ready_documents[hit.doc_id]) for hit in hits]
+    ranked.sort(key=lambda item: item[1].score, reverse=True)
+
+    rerank_by_chunk: dict[str, float] = {}
+    if rerank["usable"] and ranked:
+        try:
+            scores = rerank_scores(services, cleaned, [hit.text for _, hit, _ in ranked])
+        except Exception:
+            logger.warning("knowledge preview rerank failed; using vector order", exc_info=True)
+            scores = None
+        if scores is not None:
+            scored = list(zip(ranked, scores, strict=True))
+            scored.sort(key=lambda item: item[1], reverse=True)
+            ranked = [item[0] for item in scored]
+            rerank_by_chunk = {item[0][1].chunk_id: float(item[1]) for item in scored}
+
+    facts: list[str] = []
+    related: list[tuple[Any, Any, int]] = []
+    graph_used = False
+    if include_graph and graph_enabled(services):
+        graph_used = True
+        try:
+            expansion = _expand(services, base.id, cleaned)
+            facts = list(dict.fromkeys(expansion.facts))[:MAX_FACTS]
+            related = [
+                (base, ready_documents[doc_id], ordinal)
+                for doc_id, ordinal in expansion.chunks
+                if doc_id in ready_documents
+            ]
+        except Exception:
+            logger.warning("knowledge preview graph lookup skipped", exc_info=True)
+
+    vector_ids = {hit.chunk_id for _, hit, _ in ranked[:limit]}
+    effective = _with_graph_passages(services, ranked[:limit], related, k=limit)
+    passages: list[dict[str, Any]] = []
+    for index, (_base, hit, document) in enumerate(effective, start=1):
+        score = rerank_by_chunk.get(hit.chunk_id)
+        passages.append(
+            {
+                "rank": index,
+                "chunk_id": hit.chunk_id,
+                "doc_id": hit.doc_id,
+                "filename": str(getattr(document, "filename", "") or hit.doc_id),
+                "path": str(getattr(document, "path", "") or ""),
+                "ordinal": hit.ordinal,
+                "text": hit.text,
+                "vector_score": round(float(hit.score), 6),
+                "rerank_score": None if score is None else round(score, 6),
+                "source": "graph" if hit.chunk_id not in vector_ids else "vector",
+            }
+        )
+
+    return {
+        "query": cleaned,
+        "k": limit,
+        "candidate_count": fetch_k,
+        "documents_searched": len(ready_documents),
+        "passages": passages,
+        "graph": {"enabled": graph_used, "facts": facts},
+        "rerank": {
+            "enabled": bool(rerank["enabled"]),
+            "usable": bool(rerank["usable"]),
+            "model": str(rerank.get("model") or ""),
+        },
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+    }
 
 
 def _retrieve_context_sync(

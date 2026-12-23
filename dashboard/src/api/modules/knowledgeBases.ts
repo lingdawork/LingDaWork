@@ -192,6 +192,37 @@ export interface KnowledgeGraph {
   edges: KnowledgeGraphEdge[];
 }
 
+export interface KnowledgeRetrievalPreviewPassage {
+  rank: number;
+  chunk_id: string;
+  doc_id: string;
+  filename: string;
+  path: string;
+  ordinal: number;
+  text: string;
+  vector_score: number;
+  rerank_score: number | null;
+  source: "vector" | "graph";
+}
+
+export interface KnowledgeRetrievalPreview {
+  query: string;
+  k: number;
+  candidate_count: number;
+  documents_searched: number;
+  passages: KnowledgeRetrievalPreviewPassage[];
+  graph: {
+    enabled: boolean;
+    facts: string[];
+  };
+  rerank: {
+    enabled: boolean;
+    usable: boolean;
+    model: string;
+  };
+  elapsed_ms: number;
+}
+
 export interface KnowledgeGraphEntityDetail {
   entity: {
     id: string;
@@ -294,6 +325,18 @@ export const knowledgeBasesApi = {
       }`,
     );
   },
+
+  previewRetrieval: (
+    id: string,
+    body: { query: string; k?: number; include_graph?: boolean },
+  ) =>
+    request<KnowledgeRetrievalPreview>(
+      `/knowledge-bases/${encodeURIComponent(id)}/retrieval-preview`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
 
   getGraphEntity: (id: string, name: string) =>
     request<KnowledgeGraphEntityDetail>(

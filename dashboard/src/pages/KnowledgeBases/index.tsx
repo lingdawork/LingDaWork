@@ -176,6 +176,7 @@ import TextDocumentEditorModal, {
 import { KnowledgeAdvancedSettingsForm } from "./KnowledgeAdvancedSettingsForm";
 import { KnowledgeBaseCard } from "./KnowledgeBaseCard";
 import KnowledgeGraphModal from "./KnowledgeGraphModal";
+import RetrievalPreviewModal from "./RetrievalPreviewModal";
 import { KnowledgeSettingsDrawer } from "./KnowledgeSettingsDrawer";
 import styles from "./index.module.less";
 
@@ -492,6 +493,7 @@ export default function KnowledgeBasesPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [inBase, setInBase] = useState(false);
   const [baseView, setBaseView] = useState<BaseView>("docs");
+  const [retrievalOpen, setRetrievalOpen] = useState(false);
   const [graphActionsHost, setGraphActionsHost] =
     useState<HTMLDivElement | null>(null);
   const [baseQuery, setBaseQuery] = useState("");
@@ -2821,6 +2823,12 @@ export default function KnowledgeBasesPage() {
                                   void uploadDocuments(event.target.files)
                                 }
                               />
+                              <Button
+                                icon={<Search size={14} />}
+                                onClick={() => setRetrievalOpen(true)}
+                              >
+                                {t("knowledgeBases.retrievalTest")}
+                              </Button>
                               {canWriteSelected ? (
                                 <Button
                                   icon={<FolderPlus size={14} />}
@@ -3121,7 +3129,9 @@ export default function KnowledgeBasesPage() {
                                     )}
                                   />
                                 ) : (
-                                  <LingDaWorkCardGrid className={styles.docCardGrid}>
+                                  <LingDaWorkCardGrid
+                                    className={styles.docCardGrid}
+                                  >
                                     {cardEntries.map((document) => {
                                       const name = knowledgeBasename(
                                         document.path || document.filename,
@@ -4933,6 +4943,14 @@ export default function KnowledgeBasesPage() {
           </Spin>
         ) : null}
       </KnowledgeSettingsDrawer>
+      {selected ? (
+        <RetrievalPreviewModal
+          open={retrievalOpen}
+          kbId={selected.id}
+          kbName={selected.name}
+          onClose={() => setRetrievalOpen(false)}
+        />
+      ) : null}
       <Modal
         open={downloadProgressOpen}
         title={t("models.localDownloadProgressTitle")}
