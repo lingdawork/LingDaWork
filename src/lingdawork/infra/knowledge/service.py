@@ -11,7 +11,11 @@ from typing import Any, cast
 
 from lingdawork.config import DEFAULT_MAX_UPLOAD_MB, upload_mb_to_bytes
 from lingdawork.infra.authorization import resource_decision
-from lingdawork.infra.db.repos.knowledge import KnowledgeBaseRow, KnowledgeDocumentRow
+from lingdawork.infra.db.repos.knowledge import (
+    KnowledgeBaseRow,
+    KnowledgeDocumentRow,
+    KnowledgeEvalCaseRow,
+)
 from lingdawork.infra.errors import ErrorCode, LingDaWorkError
 from lingdawork.infra.knowledge.blobs import KnowledgeBlobs
 from lingdawork.infra.knowledge.gate import assert_knowledge_usable
@@ -41,6 +45,7 @@ MAX_BASES_PER_OWNER = 20
 MAX_DOCUMENT_BYTES = upload_mb_to_bytes(DEFAULT_MAX_UPLOAD_MB)
 # Upper bound for the per-base max_documents field. Mirrors Field(le=10000).
 MAX_KB_MAX_DOCUMENTS = 10_000
+MAX_EVAL_CASES_PER_KB = 200
 _MAX_PREVIEW_CHARS = 200_000
 _EXT_TO_CONTENT_TYPE = {
     ".txt": "text/plain",
@@ -213,6 +218,66 @@ class KnowledgeService:
             if excerpt:
                 excerpts[doc_id] = excerpt
         return excerpts
+
+    def list_eval_cases(
+        self, kb_id: str, *, actor_user_id: int, is_admin: bool = False
+    ) -> list[KnowledgeEvalCaseRow]:
+        self.get_readable_base(kb_id, actor_user_id=actor_user_id, is_admin=is_admin)
+        return cast(list[KnowledgeEvalCaseRow], self._repo.list_eval_cases(kb_id))
+
+    def create_eval_case(
+        self,
+        kb_id: str,
+        *,
+        actor_user_id: int,
+        query: str,
+        expected_chunk_ids: list[str],
+        note: str = "",
+        k: int = 5,
+        include_graph: bool = True,
+        is_admin: bool = False,
+    ) -> KnowledgeEvalCaseRow:
+        self.get_writable_base(kb_id, actor_user_id=actor_user_id, is_admin=is_admin)
+        cleaned = query.strip()
+        if not cleaned:
+            raise ValueError("query is required")
+        ids = list(dict.fromkeys(item.strip() for item in expected_chunk_ids if item.strip()))
+        if not ids:
+            raise ValueError("at least one expected chunk is required")
+        if len(ids) > 20:
+            raise ValueError("at most 20 expected chunks per case")
+        if k < 1 or k > 20:
+            raise ValueError("k must be between 1 and 20")
+        if self._repo.count_eval_cases(kb_id) >= MAX_EVAL_CASES_PER_KB:
+            raise ValueError(
+                f"a knowledge base can hold at most {MAX_EVAL_CASES_PER_KB} evaluation cases"
+            )
+        return cast(
+            KnowledgeEvalCaseRow,
+            self._repo.create_eval_case(
+                kb_id=kb_id,
+                query=cleaned,
+                expected_chunk_ids=ids,
+                note=note.strip(),
+                k=k,
+                include_graph=include_graph,
+                created_by=actor_user_id,
+            ),
+        )
+
+    def delete_eval_case(
+        self,
+        kb_id: str,
+        case_id: str,
+        *,
+        actor_user_id: int,
+        is_admin: bool = False,
+    ) -> None:
+        self.get_writable_base(kb_id, actor_user_id=actor_user_id, is_admin=is_admin)
+        case = self._repo.get_eval_case(case_id)
+        if case is None or case.kb_id != kb_id:
+            raise LookupError("knowledge eval case not found")
+        self._repo.delete_eval_case(case_id)
 
     def create_folder(
         self, kb_id: str, *, actor_user_id: int, path: str, is_admin: bool = False

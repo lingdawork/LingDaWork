@@ -297,3 +297,80 @@ def test_retrieve_context_ignores_higher_scoring_chunks_of_non_ready_documents(
 
     assert "ready fact" in context
     assert "chunk" not in context
+
+
+def test_evaluate_retrieval_cases_scores_hits_and_survives_errors(monkeypatch) -> None:
+    def fake_preview(_services, *, base, query, k, include_graph):  # type: ignore[no-untyped-def]
+        if query == "boom":
+            raise RuntimeError("embedding unavailable")
+        if query == "refund":
+            return {
+                "query": query,
+                "k": k,
+                "candidate_count": k,
+                "documents_searched": 1,
+                "passages": [
+                    {
+                        "rank": 1,
+                        "chunk_id": "unrelated",
+                        "filename": "other.md",
+                        "source": "vector",
+                    },
+                    {
+                        "rank": 2,
+                        "chunk_id": "chunk-refund",
+                        "filename": "refund.md",
+                        "source": "vector",
+                    },
+                ],
+                "graph": {"enabled": include_graph, "facts": []},
+                "rerank": {"enabled": False, "usable": False, "model": ""},
+                "elapsed_ms": 12.0,
+            }
+        return {
+            "query": query,
+            "k": k,
+            "candidate_count": k,
+            "documents_searched": 1,
+            "passages": [{"rank": 1, "chunk_id": "wrong", "filename": "x.md", "source": "vector"}],
+            "graph": {"enabled": include_graph, "facts": []},
+            "rerank": {"enabled": False, "usable": False, "model": ""},
+            "elapsed_ms": 8.0,
+        }
+
+    monkeypatch.setattr(retrieve_module, "preview_retrieval", fake_preview)
+    cases = [
+        SimpleNamespace(
+            id="c1",
+            query="refund",
+            note="",
+            k=3,
+            include_graph=True,
+            expected_chunk_ids=("chunk-refund",),
+        ),
+        SimpleNamespace(
+            id="c2",
+            query="invoice",
+            note="",
+            k=3,
+            include_graph=True,
+            expected_chunk_ids=("missing",),
+        ),
+        SimpleNamespace(
+            id="c3", query="boom", note="", k=3, include_graph=True, expected_chunk_ids=("x",)
+        ),
+    ]
+
+    result = retrieve_module.evaluate_retrieval_cases(
+        SimpleNamespace(), base=SimpleNamespace(id="kb-1"), cases=cases
+    )
+
+    assert result["summary"]["total"] == 3
+    assert result["summary"]["hits"] == 1
+    assert result["summary"]["hit_rate"] == 0.3333
+    assert result["summary"]["mrr"] == 0.1667
+    assert result["summary"]["errors"] == 1
+    assert result["cases"][0]["rank"] == 2
+    assert result["cases"][0]["reciprocal_rank"] == 0.5
+    assert result["cases"][1]["hit"] is False
+    assert "embedding unavailable" in result["cases"][2]["error"]

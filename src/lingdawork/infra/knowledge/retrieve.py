@@ -175,6 +175,85 @@ def preview_retrieval(
     }
 
 
+def evaluate_retrieval_cases(services: Any, *, base: Any, cases: list[Any]) -> dict[str, Any]:
+    """Run saved questions through the chat retrieval path and score hit@k / MRR.
+
+    A case hits when any expected chunk appears in the returned top-k. The
+    reciprocal rank uses the first matching passage, so a correct answer at
+    rank 3 still contributes 1/3.
+    """
+    started = time.perf_counter()
+    results: list[dict[str, Any]] = []
+    hits = 0
+    reciprocal_sum = 0.0
+    total_ms = 0.0
+    for case in cases:
+        expected = set(getattr(case, "expected_chunk_ids", ()) or ())
+        row: dict[str, Any] = {
+            "case_id": case.id,
+            "query": case.query,
+            "note": case.note,
+            "k": case.k,
+            "expected_count": len(expected),
+            "rank": None,
+            "hit": False,
+            "reciprocal_rank": 0.0,
+            "elapsed_ms": 0.0,
+            "matched_chunk_id": None,
+            "matched_filename": None,
+            "top_passages": [],
+            "error": None,
+        }
+        try:
+            preview = preview_retrieval(
+                services,
+                base=base,
+                query=case.query,
+                k=case.k,
+                include_graph=bool(case.include_graph),
+            )
+            row["elapsed_ms"] = preview["elapsed_ms"]
+            total_ms += float(preview["elapsed_ms"])
+            ranked = preview["passages"]
+            row["top_passages"] = [
+                {
+                    "rank": passage["rank"],
+                    "chunk_id": passage["chunk_id"],
+                    "filename": passage["filename"],
+                    "source": passage["source"],
+                }
+                for passage in ranked[:3]
+            ]
+            match = next((passage for passage in ranked if passage["chunk_id"] in expected), None)
+            if match is not None:
+                rank = int(match["rank"])
+                row["rank"] = rank
+                row["hit"] = True
+                row["reciprocal_rank"] = round(1.0 / rank, 6)
+                row["matched_chunk_id"] = match["chunk_id"]
+                row["matched_filename"] = match["filename"]
+                hits += 1
+                reciprocal_sum += 1.0 / rank
+        except Exception as exc:  # one bad case must not abort the whole run
+            logger.warning("knowledge eval case %s failed", case.id, exc_info=True)
+            row["error"] = str(exc) or exc.__class__.__name__
+        results.append(row)
+
+    total = len(results)
+    return {
+        "summary": {
+            "total": total,
+            "hits": hits,
+            "hit_rate": round(hits / total, 4) if total else 0.0,
+            "mrr": round(reciprocal_sum / total, 4) if total else 0.0,
+            "avg_elapsed_ms": round(total_ms / total, 1) if total else 0.0,
+            "errors": sum(1 for row in results if row["error"]),
+        },
+        "cases": results,
+        "elapsed_ms": round((time.perf_counter() - started) * 1000, 1),
+    }
+
+
 def _retrieve_context_sync(
     services: Any,
     *,

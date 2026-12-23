@@ -73,7 +73,7 @@ from lingdawork.infra.knowledge.rerank import (
     get_rerank_capability,
     set_rerank_settings,
 )
-from lingdawork.infra.knowledge.retrieve import preview_retrieval
+from lingdawork.infra.knowledge.retrieve import evaluate_retrieval_cases, preview_retrieval
 from lingdawork.infra.knowledge.service import (
     MAX_BASES_PER_OWNER,
     MAX_DOCS_PER_KB,
@@ -292,6 +292,18 @@ class RetrievalPreviewBody(BaseModel):
     )
 
 
+class EvalCaseBody(BaseModel):
+    query: str = Field(min_length=1, max_length=2000, description="Question to evaluate.")
+    expected_chunk_ids: list[str] = Field(
+        min_length=1,
+        max_length=20,
+        description="Chunk ids that a correct retrieval must return.",
+    )
+    note: str = Field(default="", max_length=500, description="Optional reviewer note.")
+    k: int = Field(default=5, ge=1, le=20, description="Top-k used when scoring this case.")
+    include_graph: bool = Field(default=True, description="Include graph-linked passages.")
+
+
 class RenameDocumentBody(BaseModel):
     new_name: str = Field(min_length=1, max_length=255, description="New document or folder name.")
 
@@ -459,6 +471,19 @@ def _missing_provider_error(exc: KnowledgeProviderMissing, locale: str) -> LingD
             "reason": reason,
         },
     )
+
+
+def _eval_case_payload(case: Any) -> dict[str, Any]:
+    return {
+        "case_id": case.id,
+        "query": case.query,
+        "expected_chunk_ids": list(case.expected_chunk_ids),
+        "note": case.note,
+        "k": case.k,
+        "include_graph": case.include_graph,
+        "created_at": case.created_at,
+        "updated_at": case.updated_at,
+    }
 
 
 def _map_knowledge_error(
@@ -1074,6 +1099,111 @@ async def retrieval_preview(
         raise _map_knowledge_error(
             exc, locale=resolve_request_locale(request), server=server
         ) from exc
+
+
+@router.get("/{kb_id}/eval-cases", summary="List retrieval evaluation cases")
+async def list_eval_cases(
+    kb_id: str,
+    request: Request,
+    server: LingDaWorkServer = Depends(get_server),
+    user: User = Depends(current_user),
+) -> dict[str, Any]:
+    try:
+        cases = _knowledge_service(server).list_eval_cases(
+            kb_id, actor_user_id=user.id, is_admin=_is_admin(user)
+        )
+    except Exception as exc:
+        raise _map_knowledge_error(
+            exc, locale=resolve_request_locale(request), server=server
+        ) from exc
+    return {"cases": [_eval_case_payload(case) for case in cases]}
+
+
+@router.post(
+    "/{kb_id}/eval-cases",
+    status_code=status.HTTP_201_CREATED,
+    summary="Save a retrieval evaluation case",
+)
+async def create_eval_case(
+    kb_id: str,
+    body: EvalCaseBody,
+    request: Request,
+    server: LingDaWorkServer = Depends(get_server),
+    user: User = Depends(current_user),
+) -> dict[str, Any]:
+    locale = resolve_request_locale(request)
+    try:
+        case = _knowledge_service(server).create_eval_case(
+            kb_id,
+            actor_user_id=user.id,
+            query=body.query,
+            expected_chunk_ids=body.expected_chunk_ids,
+            note=body.note,
+            k=body.k,
+            include_graph=body.include_graph,
+            is_admin=_is_admin(user),
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:
+        raise _map_knowledge_error(exc, locale=locale, server=server) from exc
+    return _eval_case_payload(case)
+
+
+@router.delete(
+    "/{kb_id}/eval-cases/{case_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a retrieval evaluation case",
+)
+async def delete_eval_case(
+    kb_id: str,
+    case_id: str,
+    request: Request,
+    server: LingDaWorkServer = Depends(get_server),
+    user: User = Depends(current_user),
+) -> None:
+    try:
+        _knowledge_service(server).delete_eval_case(
+            kb_id, case_id, actor_user_id=user.id, is_admin=_is_admin(user)
+        )
+    except Exception as exc:
+        raise _map_knowledge_error(
+            exc, locale=resolve_request_locale(request), server=server
+        ) from exc
+    return None
+
+
+@router.post("/{kb_id}/eval-runs", summary="Run all retrieval evaluation cases")
+async def run_eval_cases(
+    kb_id: str,
+    request: Request,
+    server: LingDaWorkServer = Depends(get_server),
+    user: User = Depends(current_user),
+) -> dict[str, Any]:
+    locale = resolve_request_locale(request)
+    try:
+        service = _knowledge_service(server)
+        base = service.get_readable_base(kb_id, actor_user_id=user.id, is_admin=_is_admin(user))
+        cases = service.list_eval_cases(kb_id, actor_user_id=user.id, is_admin=_is_admin(user))
+        if not cases:
+            return {
+                "summary": {
+                    "total": 0,
+                    "hits": 0,
+                    "hit_rate": 0.0,
+                    "mrr": 0.0,
+                    "avg_elapsed_ms": 0.0,
+                    "errors": 0,
+                },
+                "cases": [],
+                "elapsed_ms": 0.0,
+            }
+        assert server.services is not None
+        return await asyncio.to_thread(
+            evaluate_retrieval_cases, server.services, base=base, cases=cases
+        )
+    except Exception as exc:
+        raise _map_knowledge_error(exc, locale=locale, server=server) from exc
 
 
 @router.patch("/{kb_id}", summary="Update knowledge-base settings")

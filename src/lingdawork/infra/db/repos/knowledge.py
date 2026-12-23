@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -106,6 +107,40 @@ class KnowledgeDocumentRow:
             chunk_count=r["chunk_count"],
             created_at=r["created_at"],
             updated_at=r["updated_at"],
+        )
+
+
+@dataclass(frozen=True)
+class KnowledgeEvalCaseRow:
+    id: str
+    kb_id: str
+    query: str
+    expected_chunk_ids: tuple[str, ...]
+    note: str
+    k: int
+    include_graph: bool
+    created_by: int | None
+    created_at: int
+    updated_at: int
+
+    @classmethod
+    def from_row(cls, r: DbRow) -> KnowledgeEvalCaseRow:
+        try:
+            raw = json.loads(r["expected_chunk_ids"] or "[]")
+        except (TypeError, ValueError):
+            raw = []
+        expected = tuple(str(item) for item in raw if str(item).strip())
+        return cls(
+            id=str(r["eval_case_id"]),
+            kb_id=str(r["kb_id"]),
+            query=str(r["query"]),
+            expected_chunk_ids=expected,
+            note=str(r["note"] or ""),
+            k=int(r["k"]),
+            include_graph=bool(int(r["include_graph"])),
+            created_by=int(r["created_by"]) if r["created_by"] is not None else None,
+            created_at=int(r["created_at"]),
+            updated_at=int(r["updated_at"]),
         )
 
 
@@ -684,6 +719,79 @@ class KnowledgeRepo:
                 (path_basename(new_path), new_path, ts, document.id, tenant_arg()),
             )
         return self.get_document(document.id)
+
+    def create_eval_case(
+        self,
+        *,
+        kb_id: str,
+        query: str,
+        expected_chunk_ids: Sequence[str],
+        note: str = "",
+        k: int = 5,
+        include_graph: bool = True,
+        created_by: int | None = None,
+    ) -> KnowledgeEvalCaseRow:
+        case_id = new_ulid()
+        ts = now_ts()
+        payload = json.dumps(list(dict.fromkeys(expected_chunk_ids)), ensure_ascii=False)
+        with self._db.transaction() as conn:
+            conn.execute(
+                "INSERT INTO knowledge_eval_cases("
+                "eval_case_id, tenant_id, kb_id, query, expected_chunk_ids, note, k, "
+                "include_graph, created_by, created_at, updated_at"
+                ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    case_id,
+                    tenant_arg(),
+                    kb_id,
+                    query,
+                    payload,
+                    note,
+                    k,
+                    bool_int(include_graph),
+                    created_by,
+                    ts,
+                    ts,
+                ),
+            )
+        row = self.get_eval_case(case_id)
+        if row is None:
+            raise RuntimeError(f"knowledge eval case insert failed: {case_id}")
+        return row
+
+    def list_eval_cases(self, kb_id: str) -> list[KnowledgeEvalCaseRow]:
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM knowledge_eval_cases "
+                f"WHERE kb_id = ? AND {tenant_clause()} ORDER BY created_at, id",
+                (kb_id, tenant_arg()),
+            ).fetchall()
+        return map_rows(rows, KnowledgeEvalCaseRow)
+
+    def count_eval_cases(self, kb_id: str) -> int:
+        with self._db.connect() as conn:
+            row = conn.execute(
+                "SELECT COUNT(*) AS c FROM knowledge_eval_cases "
+                f"WHERE kb_id = ? AND {tenant_clause()}",
+                (kb_id, tenant_arg()),
+            ).fetchone()
+        return int(row["c"]) if row else 0
+
+    def get_eval_case(self, case_id: str) -> KnowledgeEvalCaseRow | None:
+        with self._db.connect() as conn:
+            row = conn.execute(
+                f"SELECT * FROM knowledge_eval_cases WHERE eval_case_id = ? AND {tenant_clause()}",
+                (case_id, tenant_arg()),
+            ).fetchone()
+        return KnowledgeEvalCaseRow.from_row(row) if row else None
+
+    def delete_eval_case(self, case_id: str) -> bool:
+        with self._db.transaction() as conn:
+            cur = conn.execute(
+                f"DELETE FROM knowledge_eval_cases WHERE eval_case_id = ? AND {tenant_clause()}",
+                (case_id, tenant_arg()),
+            )
+            return bool(cur.rowcount)
 
     def resume_pending_documents(self) -> list[KnowledgeDocumentRow]:
         """Return pending work after resetting jobs interrupted while processing."""

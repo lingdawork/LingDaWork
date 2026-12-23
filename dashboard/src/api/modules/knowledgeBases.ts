@@ -223,6 +223,51 @@ export interface KnowledgeRetrievalPreview {
   elapsed_ms: number;
 }
 
+export interface KnowledgeEvalCase {
+  case_id: string;
+  query: string;
+  expected_chunk_ids: string[];
+  note: string;
+  k: number;
+  include_graph: boolean;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface KnowledgeEvalCaseResult {
+  case_id: string;
+  query: string;
+  note: string;
+  k: number;
+  expected_count: number;
+  rank: number | null;
+  hit: boolean;
+  reciprocal_rank: number;
+  elapsed_ms: number;
+  matched_chunk_id: string | null;
+  matched_filename: string | null;
+  top_passages: {
+    rank: number;
+    chunk_id: string;
+    filename: string;
+    source: "vector" | "graph";
+  }[];
+  error: string | null;
+}
+
+export interface KnowledgeEvalRun {
+  summary: {
+    total: number;
+    hits: number;
+    hit_rate: number;
+    mrr: number;
+    avg_elapsed_ms: number;
+    errors: number;
+  };
+  cases: KnowledgeEvalCaseResult[];
+  elapsed_ms: number;
+}
+
 export interface KnowledgeGraphEntityDetail {
   entity: {
     id: string;
@@ -336,6 +381,43 @@ export const knowledgeBasesApi = {
         method: "POST",
         body: JSON.stringify(body),
       },
+    ),
+
+  listEvalCases: (id: string) =>
+    request<{ cases: KnowledgeEvalCase[] }>(
+      `/knowledge-bases/${encodeURIComponent(id)}/eval-cases`,
+    ),
+
+  createEvalCase: (
+    id: string,
+    body: {
+      query: string;
+      expected_chunk_ids: string[];
+      note?: string;
+      k?: number;
+      include_graph?: boolean;
+    },
+  ) =>
+    request<KnowledgeEvalCase>(
+      `/knowledge-bases/${encodeURIComponent(id)}/eval-cases`,
+      {
+        method: "POST",
+        body: JSON.stringify(body),
+      },
+    ),
+
+  deleteEvalCase: (id: string, caseId: string) =>
+    request<void>(
+      `/knowledge-bases/${encodeURIComponent(
+        id,
+      )}/eval-cases/${encodeURIComponent(caseId)}`,
+      { method: "DELETE" },
+    ),
+
+  runEvalCases: (id: string) =>
+    request<KnowledgeEvalRun>(
+      `/knowledge-bases/${encodeURIComponent(id)}/eval-runs`,
+      { method: "POST" },
     ),
 
   getGraphEntity: (id: string, name: string) =>

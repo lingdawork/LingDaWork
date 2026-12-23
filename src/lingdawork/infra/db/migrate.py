@@ -136,6 +136,7 @@ _TENANT_SCOPED_TABLES = (
     "knowledge_bases",
     "knowledge_base_members",
     "knowledge_documents",
+    "knowledge_eval_cases",
     "published_experts",
     "skill_packages",
     "bridge_connections",
@@ -3184,6 +3185,37 @@ def _ensure_proactive_care_lease_schema(db: DatabasePool) -> None:
         )
 
 
+def _ensure_knowledge_eval_schema(db: DatabasePool) -> None:
+    """Create the retrieval evaluation table on new and restored databases."""
+    pk = _integer_pk_sql(db)
+    with db.transaction() as conn:
+        conn.execute(
+            f"""
+            CREATE TABLE IF NOT EXISTS knowledge_eval_cases (
+              id {pk},
+              eval_case_id TEXT NOT NULL UNIQUE,
+              tenant_id TEXT NOT NULL DEFAULT 'default',
+              kb_id TEXT NOT NULL,
+              query TEXT NOT NULL,
+              expected_chunk_ids TEXT NOT NULL DEFAULT '[]',
+              note TEXT NOT NULL DEFAULT '',
+              k INTEGER NOT NULL DEFAULT 5,
+              include_graph INTEGER NOT NULL DEFAULT 1,
+              created_by INTEGER,
+              created_at INTEGER NOT NULL,
+              updated_at INTEGER NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_knowledge_eval_cases_kb ON knowledge_eval_cases(kb_id)"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_knowledge_eval_cases_tenant "
+            "ON knowledge_eval_cases(tenant_id)"
+        )
+
+
 def run_migrations(db: DatabasePool) -> None:
     if db.dialect == "sqlite":
         _repair_legacy_schema(db)
@@ -3233,6 +3265,11 @@ def run_migrations(db: DatabasePool) -> None:
             continue
         if version == 30:
             _ensure_tenant_session_key_schema(db)
+            with db.connect() as conn:
+                conn.execute("UPDATE _schema_version SET version = ?", (version,))
+            continue
+        if version == 32:
+            _ensure_knowledge_eval_schema(db)
             with db.connect() as conn:
                 conn.execute("UPDATE _schema_version SET version = ?", (version,))
             continue

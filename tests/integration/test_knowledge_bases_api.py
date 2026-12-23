@@ -208,3 +208,73 @@ async def test_move_document_into_another_knowledge_base(
         for row in (await client.get("/api/knowledge-bases", headers=admin_auth)).json()
     }
     assert (bases[source["id"]], bases[target["id"]]) == (0, 1)
+
+
+async def test_eval_case_crud_and_run_round_trip(env: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    from lingdawork.infra.knowledge import retrieve
+
+    client, _server, admin_auth = env
+    assert _server.services is not None
+    admin = _server.services.user_repo.list()[0]
+    base = _server.services.knowledge_repo.create_base(owner_user_id=admin.id, name="评测知识库")
+
+    created = await client.post(
+        f"/api/knowledge-bases/{base.id}/eval-cases",
+        headers=admin_auth,
+        json={
+            "query": "退款多久到账",
+            "expected_chunk_ids": ["chunk-refund"],
+            "note": "来自线上 Bad Case",
+            "k": 5,
+            "include_graph": False,
+        },
+    )
+    assert created.status_code == 201, created.text
+    case = created.json()
+    assert case["query"] == "退款多久到账"
+    assert case["expected_chunk_ids"] == ["chunk-refund"]
+
+    listed = await client.get(f"/api/knowledge-bases/{base.id}/eval-cases", headers=admin_auth)
+    assert listed.status_code == 200, listed.text
+    assert [row["case_id"] for row in listed.json()["cases"]] == [case["case_id"]]
+
+    def fake_preview(_services, *, base, query, k, include_graph):  # type: ignore[no-untyped-def]
+        return {
+            "query": query,
+            "k": k,
+            "candidate_count": 1,
+            "documents_searched": 1,
+            "passages": [
+                {
+                    "rank": 1,
+                    "chunk_id": "chunk-refund",
+                    "doc_id": "doc-1",
+                    "filename": "refund.md",
+                    "path": "refund.md",
+                    "ordinal": 0,
+                    "text": "1-3 个工作日到账",
+                    "vector_score": 0.9,
+                    "rerank_score": None,
+                    "source": "vector",
+                }
+            ],
+            "graph": {"enabled": include_graph, "facts": []},
+            "rerank": {"enabled": False, "usable": False, "model": ""},
+            "elapsed_ms": 5.0,
+        }
+
+    monkeypatch.setattr(retrieve, "preview_retrieval", fake_preview)
+    run = await client.post(f"/api/knowledge-bases/{base.id}/eval-runs", headers=admin_auth)
+    assert run.status_code == 200, run.text
+    payload = run.json()
+    assert payload["summary"]["hits"] == 1
+    assert payload["summary"]["hit_rate"] == 1.0
+    assert payload["cases"][0]["matched_filename"] == "refund.md"
+
+    deleted = await client.delete(
+        f"/api/knowledge-bases/{base.id}/eval-cases/{case['case_id']}",
+        headers=admin_auth,
+    )
+    assert deleted.status_code == 204, deleted.text
+    empty = await client.get(f"/api/knowledge-bases/{base.id}/eval-cases", headers=admin_auth)
+    assert empty.json()["cases"] == []

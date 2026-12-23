@@ -2,9 +2,11 @@ import { useEffect, useState } from "react";
 import {
   Alert,
   Button,
+  Checkbox,
   Empty,
   Input,
   InputNumber,
+  message,
   Modal,
   Space,
   Spin,
@@ -36,21 +38,26 @@ function scoreLabel(value: number | null): string {
 function PassageCard({
   passage,
   labels,
+  selected,
+  onToggle,
 }: {
   passage: KnowledgeRetrievalPreviewPassage;
   labels: {
     vector: string;
     rerank: string;
     graph: string;
+    expected: string;
   };
+  selected?: boolean;
+  onToggle?: () => void;
 }) {
   return (
     <div
       style={{
-        border: "1px solid rgba(0,0,0,0.08)",
+        border: selected ? "1px solid #1677ff" : "1px solid rgba(0,0,0,0.08)",
         borderRadius: 10,
         padding: "12px 14px",
-        background: "#fff",
+        background: selected ? "#f0f7ff" : "#fff",
       }}
     >
       <Space size={8} wrap style={{ marginBottom: 6 }}>
@@ -74,6 +81,11 @@ function PassageCard({
           <Typography.Text type="secondary" style={{ fontSize: 12 }}>
             {labels.rerank} {scoreLabel(passage.rerank_score)}
           </Typography.Text>
+        ) : null}
+        {onToggle ? (
+          <Checkbox checked={selected} onChange={onToggle}>
+            {labels.expected}
+          </Checkbox>
         ) : null}
       </Space>
       <Typography.Paragraph
@@ -99,6 +111,8 @@ export default function RetrievalPreviewModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<KnowledgeRetrievalPreview | null>(null);
+  const [selectedChunks, setSelectedChunks] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (!open) return;
@@ -107,7 +121,36 @@ export default function RetrievalPreviewModal({
     setIncludeGraph(true);
     setError("");
     setResult(null);
+    setSelectedChunks([]);
   }, [open, kbId]);
+
+  const toggleChunk = (chunkId: string) => {
+    setSelectedChunks((current) =>
+      current.includes(chunkId)
+        ? current.filter((item) => item !== chunkId)
+        : [...current, chunkId],
+    );
+  };
+
+  const saveCase = async () => {
+    if (!result || selectedChunks.length === 0) return;
+    setSaving(true);
+    setError("");
+    try {
+      await knowledgeBasesApi.createEvalCase(kbId, {
+        query: result.query,
+        expected_chunk_ids: selectedChunks,
+        k: result.k,
+        include_graph: result.graph.enabled,
+      });
+      setSelectedChunks([]);
+      message.success(t("knowledgeBases.evalSaved"));
+    } catch (exc) {
+      setError(apiErrorMessage(exc, t("knowledgeBases.evalSaveFailed")));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const run = async () => {
     const cleaned = query.trim();
@@ -118,13 +161,13 @@ export default function RetrievalPreviewModal({
     setLoading(true);
     setError("");
     try {
-      setResult(
-        await knowledgeBasesApi.previewRetrieval(kbId, {
-          query: cleaned,
-          k,
-          include_graph: includeGraph,
-        }),
-      );
+      const preview = await knowledgeBasesApi.previewRetrieval(kbId, {
+        query: cleaned,
+        k,
+        include_graph: includeGraph,
+      });
+      setResult(preview);
+      setSelectedChunks([]);
     } catch (exc) {
       setError(apiErrorMessage(exc, t("knowledgeBases.retrievalError")));
     } finally {
@@ -243,19 +286,47 @@ export default function RetrievalPreviewModal({
           {result.passages.length === 0 ? (
             <Empty description={t("knowledgeBases.retrievalNoResults")} />
           ) : (
-            <Space direction="vertical" size={10} style={{ width: "100%" }}>
-              {result.passages.map((passage) => (
-                <PassageCard
-                  key={passage.chunk_id}
-                  passage={passage}
-                  labels={{
-                    vector: t("knowledgeBases.retrievalVectorScore"),
-                    rerank: t("knowledgeBases.retrievalRerankScore"),
-                    graph: t("knowledgeBases.retrievalGraphSource"),
-                  }}
-                />
-              ))}
-            </Space>
+            <>
+              <Space
+                size={10}
+                wrap
+                style={{
+                  width: "100%",
+                  justifyContent: "space-between",
+                  marginBottom: 8,
+                }}
+              >
+                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                  {t("knowledgeBases.evalPickHint")}
+                </Typography.Text>
+                <Button
+                  size="small"
+                  loading={saving}
+                  disabled={selectedChunks.length === 0}
+                  onClick={() => void saveCase()}
+                >
+                  {t("knowledgeBases.evalSaveCase", {
+                    count: selectedChunks.length,
+                  })}
+                </Button>
+              </Space>
+              <Space direction="vertical" size={10} style={{ width: "100%" }}>
+                {result.passages.map((passage) => (
+                  <PassageCard
+                    key={passage.chunk_id}
+                    passage={passage}
+                    selected={selectedChunks.includes(passage.chunk_id)}
+                    onToggle={() => toggleChunk(passage.chunk_id)}
+                    labels={{
+                      vector: t("knowledgeBases.retrievalVectorScore"),
+                      rerank: t("knowledgeBases.retrievalRerankScore"),
+                      graph: t("knowledgeBases.retrievalGraphSource"),
+                      expected: t("knowledgeBases.evalExpected"),
+                    }}
+                  />
+                ))}
+              </Space>
+            </>
           )}
 
           {result.graph.facts.length > 0 ? (

@@ -45,6 +45,7 @@ import {
   Folder,
   FolderInput,
   FolderPlus,
+  BarChart3,
   LayoutGrid,
   List as ListIcon,
   ListTree,
@@ -176,6 +177,7 @@ import TextDocumentEditorModal, {
 import { KnowledgeAdvancedSettingsForm } from "./KnowledgeAdvancedSettingsForm";
 import { KnowledgeBaseCard } from "./KnowledgeBaseCard";
 import KnowledgeGraphModal from "./KnowledgeGraphModal";
+import RetrievalEvalModal from "./RetrievalEvalModal";
 import RetrievalPreviewModal from "./RetrievalPreviewModal";
 import { KnowledgeSettingsDrawer } from "./KnowledgeSettingsDrawer";
 import styles from "./index.module.less";
@@ -494,6 +496,7 @@ export default function KnowledgeBasesPage() {
   const [inBase, setInBase] = useState(false);
   const [baseView, setBaseView] = useState<BaseView>("docs");
   const [retrievalOpen, setRetrievalOpen] = useState(false);
+  const [evalOpen, setEvalOpen] = useState(false);
   const [graphActionsHost, setGraphActionsHost] =
     useState<HTMLDivElement | null>(null);
   const [baseQuery, setBaseQuery] = useState("");
@@ -2829,6 +2832,12 @@ export default function KnowledgeBasesPage() {
                               >
                                 {t("knowledgeBases.retrievalTest")}
                               </Button>
+                              <Button
+                                icon={<BarChart3 size={14} />}
+                                onClick={() => setEvalOpen(true)}
+                              >
+                                {t("knowledgeBases.retrievalEval")}
+                              </Button>
                               {canWriteSelected ? (
                                 <Button
                                   icon={<FolderPlus size={14} />}
@@ -4944,12 +4953,20 @@ export default function KnowledgeBasesPage() {
         ) : null}
       </KnowledgeSettingsDrawer>
       {selected ? (
-        <RetrievalPreviewModal
-          open={retrievalOpen}
-          kbId={selected.id}
-          kbName={selected.name}
-          onClose={() => setRetrievalOpen(false)}
-        />
+        <>
+          <RetrievalPreviewModal
+            open={retrievalOpen}
+            kbId={selected.id}
+            kbName={selected.name}
+            onClose={() => setRetrievalOpen(false)}
+          />
+          <RetrievalEvalModal
+            open={evalOpen}
+            kbId={selected.id}
+            kbName={selected.name}
+            onClose={() => setEvalOpen(false)}
+          />
+        </>
       ) : null}
       <Modal
         open={downloadProgressOpen}
