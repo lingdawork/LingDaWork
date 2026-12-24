@@ -105,7 +105,11 @@ export default function GroupsPage() {
             agentName={agentName}
             onRefreshList={() => void refresh(false)}
           />
-          <GroupInfoPanel group={active} agentName={agentName} />
+          <GroupInfoPanel
+            group={active}
+            agentName={agentName}
+            onChanged={() => void refresh(false)}
+          />
         </>
       ) : (
         <div className={styles.chatEmpty} style={{ flex: 1 }}>

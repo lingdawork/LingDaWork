@@ -1,8 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "react-router-dom";
 import cx from "classnames";
-import { Bot, CheckCheck, Send, Users } from "lucide-react";
-import { groupsApi, type GroupMessage, type GroupRecord } from "../../api/modules/groups";
+import { Dropdown, Input, Modal, Popconfirm, Select } from "antd";
+import {
+  Bot,
+  CheckCheck,
+  MoreHorizontal,
+  Plus,
+  Send,
+  Users,
+  X,
+} from "lucide-react";
+import {
+  groupsApi,
+  type GroupCandidate,
+  type GroupMessage,
+  type GroupRecord,
+} from "../../api/modules/groups";
+import { apiErrorMessage } from "../../utils/apiError";
+import { message } from "@/utils/antdMessage";
 import { groupColor, groupInitials } from "./GroupList";
 import styles from "./index.module.less";
 
@@ -26,6 +43,7 @@ export default function GroupChatPane({
   onRefreshList,
 }: GroupChatPaneProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState("");
@@ -90,6 +108,50 @@ export default function GroupChatPane({
 
   const expertLabel = agentName || t("chat.groupExpertFallback", "群内专家");
 
+  // Room settings live on the room itself: rename and dissolve, nothing global.
+  const [renameOpen, setRenameOpen] = useState(false);
+  const [renameValue, setRenameValue] = useState("");
+  const [dissolveOpen, setDissolveOpen] = useState(false);
+  const [savingHead, setSavingHead] = useState(false);
+
+  const openRename = () => {
+    setRenameValue(group.name);
+    setRenameOpen(true);
+  };
+
+  const submitRename = async () => {
+    const next = renameValue.trim();
+    if (!next) {
+      message.warning(t("chat.groupNameRequired", "先给这个群起个名字"));
+      return;
+    }
+    setSavingHead(true);
+    try {
+      await groupsApi.update(group.group_id, { name: next });
+      message.success(t("chat.groupRenamed", "群名已更新"));
+      setRenameOpen(false);
+      onRefreshList?.();
+    } catch (err) {
+      message.error(apiErrorMessage(err));
+    } finally {
+      setSavingHead(false);
+    }
+  };
+
+  const submitDissolve = async () => {
+    setSavingHead(true);
+    try {
+      await groupsApi.remove(group.group_id);
+      message.success(t("chat.groupDissolved", "群聊已解散"));
+      setDissolveOpen(false);
+      navigate("/chat", { state: { chatNavScope: "groups" } });
+    } catch (err) {
+      message.error(apiErrorMessage(err));
+    } finally {
+      setSavingHead(false);
+    }
+  };
+
   return (
     <div className={styles.chat}>
       <div className={styles.chatHead}>
@@ -114,6 +176,34 @@ export default function GroupChatPane({
             {group.description ? ` · ${group.description}` : ""}
           </div>
         </div>
+        {group.is_owner && (
+          <Dropdown
+            trigger={["click"]}
+            placement="bottomRight"
+            menu={{
+              items: [
+                { key: "rename", label: t("chat.groupRename", "修改群名") },
+                {
+                  key: "dissolve",
+                  label: t("chat.groupDissolve", "解散群聊"),
+                  danger: true,
+                },
+              ],
+              onClick: ({ key }) => {
+                if (key === "rename") openRename();
+                if (key === "dissolve") setDissolveOpen(true);
+              },
+            }}
+          >
+            <button
+              type="button"
+              className={styles.headAction}
+              aria-label={t("chat.groupSettings", "群设置")}
+            >
+              <MoreHorizontal size={15} strokeWidth={2} />
+            </button>
+          </Dropdown>
+        )}
       </div>
 
       <div className={styles.messages} ref={listRef} onScroll={handleScroll}>
@@ -216,6 +306,42 @@ export default function GroupChatPane({
           </div>
         </div>
       </div>
+
+      <Modal
+        open={renameOpen}
+        title={t("chat.groupRename", "修改群名")}
+        okText={t("common.save", "保存")}
+        cancelText={t("common.cancel", "取消")}
+        confirmLoading={savingHead}
+        onOk={() => void submitRename()}
+        onCancel={() => setRenameOpen(false)}
+      >
+        <Input
+          value={renameValue}
+          onChange={(e) => setRenameValue(e.target.value)}
+          onPressEnter={() => void submitRename()}
+          placeholder={t("chat.groupNamePlaceholder", "比如 项目-Alpha")}
+          maxLength={40}
+        />
+      </Modal>
+
+      <Modal
+        open={dissolveOpen}
+        title={t("chat.groupDissolve", "解散群聊")}
+        okText={t("chat.groupDissolveOk", "解散")}
+        okButtonProps={{ danger: true }}
+        cancelText={t("common.cancel", "取消")}
+        confirmLoading={savingHead}
+        onOk={() => void submitDissolve()}
+        onCancel={() => setDissolveOpen(false)}
+      >
+        <p style={{ color: "var(--fn-text-secondary)", fontSize: 13, margin: 0 }}>
+          {t(
+            "chat.groupDissolveHint",
+            "群里的消息会一起消失，成员将无法再进入这个房间。",
+          )}
+        </p>
+      </Modal>
     </div>
   );
 }
@@ -224,17 +350,87 @@ export default function GroupChatPane({
 export function GroupInfoPanel({
   group,
   agentName,
+  onChanged,
 }: {
   group: GroupRecord;
   agentName?: string;
+  onChanged?: () => void;
 }) {
   const { t } = useTranslation();
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteIds, setInviteIds] = useState<number[]>([]);
+  const [people, setPeople] = useState<GroupCandidate[]>([]);
+  const [savingPeople, setSavingPeople] = useState(false);
+  const [removingId, setRemovingId] = useState<number | null>(null);
+
+  // People candidates are fetched only while the invite picker is open.
+  useEffect(() => {
+    if (!inviteOpen) return;
+    let cancelled = false;
+    setInviteIds([]);
+    void groupsApi
+      .candidates()
+      .then((rows) => {
+        if (!cancelled) setPeople(rows);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [inviteOpen]);
+
+  const memberIds = new Set(group.members.map((m) => m.user_id));
+  const options = people
+    .filter((p) => !memberIds.has(p.user_id))
+    .map((p) => ({ value: p.user_id, label: p.name }));
+
+  const submitInvite = async () => {
+    if (inviteIds.length === 0) {
+      setInviteOpen(false);
+      return;
+    }
+    setSavingPeople(true);
+    try {
+      await groupsApi.addMembers(group.group_id, inviteIds);
+      message.success(t("chat.groupInvited", "已加入这个房间"));
+      setInviteOpen(false);
+      onChanged?.();
+    } catch (err) {
+      message.error(apiErrorMessage(err));
+    } finally {
+      setSavingPeople(false);
+    }
+  };
+
+  const removeMember = async (userId: number) => {
+    setRemovingId(userId);
+    try {
+      await groupsApi.removeMember(group.group_id, userId);
+      onChanged?.();
+    } catch (err) {
+      message.error(apiErrorMessage(err));
+    } finally {
+      setRemovingId(null);
+    }
+  };
+
   return (
     <aside className={styles.panel}>
       <div className={styles.panelSection}>
         <div className={styles.panelTitle}>
           <span>{t("chat.groupMembers", "成员")}</span>
-          <span className={styles.personRole}>{group.member_count}</span>
+          {group.is_owner ? (
+            <button
+              type="button"
+              className={styles.panelAdd}
+              onClick={() => setInviteOpen(true)}
+            >
+              <Plus size={11} strokeWidth={2} />
+              {t("chat.groupInvite", "邀请")}
+            </button>
+          ) : (
+            <span className={styles.personRole}>{group.member_count}</span>
+          )}
         </div>
         {group.members.map((m) => (
           <div className={styles.person} key={m.user_id}>
@@ -250,6 +446,23 @@ export function GroupInfoPanel({
                 ? t("chat.groupOwner", "群主")
                 : t("chat.groupMember", "成员")}
             </span>
+            {group.is_owner && !m.is_owner && (
+              <Popconfirm
+                title={t("chat.groupRemoveConfirm", "把这个成员移出房间？")}
+                okText={t("chat.groupRemoveOk", "移出")}
+                cancelText={t("common.cancel", "取消")}
+                onConfirm={() => void removeMember(m.user_id)}
+              >
+                <button
+                  type="button"
+                  className={styles.personRemove}
+                  disabled={removingId === m.user_id}
+                  aria-label={t("chat.groupRemoveMember", "移出群聊")}
+                >
+                  <X size={11} strokeWidth={2} />
+                </button>
+              </Popconfirm>
+            )}
           </div>
         ))}
       </div>
@@ -291,6 +504,25 @@ export function GroupInfoPanel({
           </div>
         </div>
       </div>
+    <Modal
+        open={inviteOpen}
+        title={t("chat.groupInvite", "邀请")}
+        okText={t("chat.groupInviteOk", "加入房间")}
+        cancelText={t("common.cancel", "取消")}
+        confirmLoading={savingPeople}
+        onOk={() => void submitInvite()}
+        onCancel={() => setInviteOpen(false)}
+      >
+        <Select
+          mode="multiple"
+          style={{ width: "100%" }}
+          placeholder={t("chat.groupInvitePlaceholder", "选择成员")}
+          value={inviteIds}
+          onChange={(next) => setInviteIds(next as number[])}
+          options={options}
+          optionFilterProp="label"
+        />
+      </Modal>
     </aside>
   );
 }
