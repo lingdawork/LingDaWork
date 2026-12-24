@@ -9,6 +9,7 @@ normal agent path; this router only owns the people side.
 from __future__ import annotations
 
 import json
+import logging
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends
@@ -16,6 +17,8 @@ from pydantic import BaseModel, Field
 
 from lingdawork.api.common.agent import require_agent_row
 from lingdawork.api.deps import current_user, get_server
+from lingdawork.api.routers.chat.models import ChatTurnBody
+from lingdawork.api.routers.chat.turn import build_dashboard_inbound, prepare_dashboard_turn
 from lingdawork.infra.db.repos._base import now_ts
 from lingdawork.infra.db.repos.chat_groups import (
     ROLE_MEMBER,
@@ -25,9 +28,12 @@ from lingdawork.infra.db.repos.chat_groups import (
 )
 from lingdawork.infra.db.repos.thread_messages import ThreadMessageInput
 from lingdawork.infra.errors import ErrorCode, LingDaWorkError
+from lingdawork.infra.gateway.ws import WS_CHANNEL_ID
 from lingdawork.infra.utils.ulid import new_ulid
 
 router = APIRouter()
+
+logger = logging.getLogger(__name__)
 
 GROUP_CHANNEL = "group"
 _HISTORY_LIMIT_DEFAULT = 50
@@ -188,16 +194,74 @@ def _message_meta(raw: str) -> dict[str, Any]:
     return meta if isinstance(meta, dict) else {}
 
 
+def _expert_model_ref(server: Any, agent_row: Any) -> str | None:
+    """Pinned expert model when it is usable, else the first enabled chat model."""
+    providers = server.app_runtime.agent_registry.providers
+    pinned = (getattr(agent_row, "default_model", "") or "").strip() or None
+    if pinned and providers.is_model_ref_usable(pinned):
+        return pinned
+    return providers.resolve_first_model_ref()
+
+
+async def _dispatch_expert_turn(
+    server: Any,
+    group: ChatGroupRow,
+    user: Any,
+    text: str,
+) -> str:
+    """Hand one room message to the expert on call.
+
+    The turn reuses the dashboard chat pipeline, so the reply lands on the same
+    ``thread_messages`` wall this room already reads. Returns a short state the
+    composer can report: dispatched / no_model / no_agent / failed.
+    """
+    agent_id = (group.agent_id or "").strip()
+    if not agent_id or not group.thread_id:
+        return "no_agent"
+    channel_manager = getattr(server.app_runtime.gateway, "channel_manager", None)
+    if channel_manager is None:
+        return "failed"
+    row = require_agent_row(agent_id, user=user, as_user=None, server=server)
+    model_ref = _expert_model_ref(server, row)
+    if not model_ref:
+        return "no_model"
+    turn = ChatTurnBody(
+        messages=[{"role": "user", "content": text}],
+        thread_id=group.thread_id,
+        default_model=model_ref,
+    )
+    prepared = await prepare_dashboard_turn(server, agent_id=agent_id, user=user, turn=turn)
+    inbound = build_dashboard_inbound(
+        agent_id=agent_id,
+        user_id=user.id,
+        prepared=prepared,
+        turn=turn,
+        # The dashboard channel drops any inbound without a connection id. A room
+        # has no browser socket of its own: the reply is persisted to the thread
+        # and picked up by the room's poller, so a room-scoped pseudo id is enough
+        # to carry the turn through the pipeline.
+        ws_connection_id=f"room:{group.group_id}",
+        user_is_admin=bool(getattr(user, "is_admin", False)),
+    )
+    channel_manager.enqueue(WS_CHANNEL_ID, inbound)
+    return "dispatched"
+
+
 def _serialize_message(
     row: Any,
     *,
     viewer_id: int,
     names: dict[int, str],
-) -> dict[str, Any]:
+) -> dict[str, Any] | None:
     meta = _message_meta(row.message_json)
     sender_id = meta.get("speaker_user_id")
     sender_uid = int(sender_id) if isinstance(sender_id, int) else None
     role = "assistant" if row.role in {"ai", "assistant"} else "user"
+    if role == "user" and sender_uid is None:
+        # The chat pipeline projects the user turn it ran into the same thread.
+        # The room already carries that line with its speaker, so the projector
+        # copy is a duplicate: skip it instead of showing the message twice.
+        return None
     sender_name = ""
     if sender_uid is not None:
         sender_name = names.get(sender_uid) or str(meta.get("speaker_name") or "")
@@ -378,8 +442,14 @@ async def list_messages(
         m.user_id: (m.display_name or m.username or f"用户{m.user_id}")
         for m in members
     }
-    items = [_serialize_message(r, viewer_id=user.id, names=names) for r in rows]
-    last_seq = items[-1]["seq"] if items else 0
+    items = [
+        item
+        for item in (_serialize_message(r, viewer_id=user.id, names=names) for r in rows)
+        if item is not None
+    ]
+    # Report the real head of the thread, hidden projector lines included, so the
+    # room's read cursor stays in step with the thread and does not fall behind.
+    last_seq = rows[-1].seq if rows else 0
     return {"items": items, "has_more": has_more, "last_seq": last_seq}
 
 
@@ -427,14 +497,29 @@ async def send_message(
     _groups(server).touch(group_id)
     head = _repos(server).thread_message_repo.head(group.thread_id)
     _groups(server).set_last_read(group_id, user.id, head)
+
+    # A message that addresses the expert starts a normal chat turn on this
+    # thread; the answer arrives on the same wall, so the room keeps one history.
+    expert_state = "idle"
+    if body.address_expert:
+        try:
+            expert_state = await _dispatch_expert_turn(server, group, user, text)
+        except LingDaWorkError as exc:
+            logger.warning("group expert turn rejected group=%s: %s", group_id, exc)
+            expert_state = "failed"
+        except Exception:  # noqa: BLE001 - the room message itself already landed
+            logger.exception("group expert turn crashed group=%s", group_id)
+            expert_state = "failed"
     return {
         "seq": head,
         "message_id": message_id,
+        "role": "user",
         "text": text,
         "sender_user_id": user.id,
         "sender_name": _user_label(user),
         "is_me": True,
         "addressed_expert": bool(body.address_expert),
+        "expert_state": expert_state,
         "created_at": now_ts(),
     }
 

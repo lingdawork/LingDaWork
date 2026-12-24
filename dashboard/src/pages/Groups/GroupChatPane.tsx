@@ -49,6 +49,8 @@ export default function GroupChatPane({
   const [draft, setDraft] = useState("");
   const [addressExpert, setAddressExpert] = useState(false);
   const [sending, setSending] = useState(false);
+  const [expertThinking, setExpertThinking] = useState(false);
+  const pendingSeq = useRef(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
 
@@ -58,6 +60,15 @@ export default function GroupChatPane({
       try {
         const page = await groupsApi.messages(group.group_id, 80);
         setMessages(page.items);
+        if (pendingSeq.current) {
+          const answered = page.items.some(
+            (m) => m.role === "assistant" && m.seq > pendingSeq.current,
+          );
+          if (answered) {
+            pendingSeq.current = 0;
+            setExpertThinking(false);
+          }
+        }
       } catch {
         /* a room that lost its thread stays empty rather than alarming */
       } finally {
@@ -101,6 +112,31 @@ export default function GroupChatPane({
       setMessages((prev) => [...prev, created]);
       setDraft("");
       onRefreshList?.();
+      // The expert answers asynchronously on this same wall; only report the
+      // cases the reader cannot see for themselves.
+      if (created.expert_state === "no_model") {
+        message.warning(
+          t(
+            "chat.groupExpertNoModel",
+            "专家还没接上模型：先到「管理 → 模型配置」启用一个，这条标记会留在墙上。",
+          ),
+        );
+      } else if (created.expert_state === "failed") {
+        message.warning(t("chat.groupExpertFailed", "专家这次没接上，稍后再试。"));
+      } else if (created.expert_state === "dispatched") {
+        // The reply lands on this wall a moment later. Show that the expert is
+        // reading, and check a few times instead of waiting for the slow poll.
+        pendingSeq.current = created.seq;
+        setExpertThinking(true);
+        window.setTimeout(() => void load(false), 1500);
+        window.setTimeout(() => void load(false), 4000);
+        window.setTimeout(() => {
+          if (pendingSeq.current === created.seq) {
+            pendingSeq.current = 0;
+            setExpertThinking(false);
+          }
+        }, 90000);
+      }
     } finally {
       setSending(false);
     }
@@ -209,7 +245,7 @@ export default function GroupChatPane({
       <div className={styles.messages} ref={listRef} onScroll={handleScroll}>
         {loading ? (
           <div className={styles.chatEmpty}>{t("common.loading", "加载中…")}</div>
-        ) : messages.length === 0 ? (
+        ) : messages.length === 0 && !expertThinking ? (
           <div className={styles.chatEmpty}>
             {t("chat.groupEmptyWall", "还没有消息，说点什么开始吧。")}
           </div>
@@ -262,6 +298,25 @@ export default function GroupChatPane({
               </div>
             );
           })
+        )}
+        {expertThinking && (
+          <div className={styles.msgRow}>
+            <span className={styles.msgAvatar} style={{ background: "var(--fn-accent)" }}>
+              {Array.from(expertLabel.trim()).slice(-2).join("")}
+            </span>
+            <div className={styles.msgBody}>
+              <div className={styles.msgMeta}>
+                <span className={styles.msgName}>{expertLabel}</span>
+                <span className={styles.expertTag}>
+                  <Bot size={10} strokeWidth={2} />
+                  {t("chat.groupExpertBadge", "专家")}
+                </span>
+              </div>
+              <div className={cx(styles.bubble, styles.bubbleExpert)}>
+                {t("chat.groupExpertThinking", "正在看这条消息…")}
+              </div>
+            </div>
+          </div>
         )}
       </div>
 
