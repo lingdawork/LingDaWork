@@ -1,0 +1,516 @@
+/* Group chat: a people-first room beside the expert/team/cloud scopes.
+   Colours come from theme-vars so light and dark share one file. */
+
+.shell {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+  background: var(--fn-bg-base);
+}
+
+/* ── list column ───────────────────────────────────────────────────── */
+
+/* Scope tabs + create row + rooms, sharing the chat sidebar metrics. */
+.navCol {
+  width: 288px;
+  min-width: 288px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--fn-border);
+}
+
+.list {
+  width: 288px;
+  min-width: 288px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--fn-border);
+  background: var(--fn-bg-sidebar);
+}
+
+.listFill {
+  width: 100%;
+  min-width: 0;
+  flex: 1;
+  border-right: none;
+  background: transparent;
+}
+
+.listHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 14px 8px;
+  gap: 8px;
+}
+
+.listTitle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--fn-text-secondary);
+  letter-spacing: 0.02em;
+}
+
+.listSearch {
+  padding: 0 12px 8px;
+}
+
+.listBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 8px 12px;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.item:hover {
+  background: var(--fn-bg-hover);
+}
+
+.itemActive {
+  background: var(--fn-bg-selected);
+}
+
+.itemAvatar {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.itemMain {
+  flex: 1;
+  min-width: 0;
+}
+
+.itemTop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.itemName {
+  flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--fn-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemTime {
+  flex: none;
+  font-size: 11px;
+  color: var(--fn-text-tertiary);
+}
+
+.itemSnippet {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fn-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.itemBadge {
+  flex: none;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--fn-accent);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  display: grid;
+  place-items: center;
+}
+
+.empty {
+  padding: 44px 24px;
+  text-align: center;
+  color: var(--fn-text-tertiary);
+}
+
+.emptyTitle {
+  font-size: 13.5px;
+  color: var(--fn-text-secondary);
+  margin-bottom: 6px;
+}
+
+.emptyText {
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.emptyLink {
+  margin-top: 12px;
+  border: none;
+  background: none;
+  color: var(--fn-accent);
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+/* ── chat column ───────────────────────────────────────────────────── */
+
+.chat {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.chatHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--fn-border);
+}
+
+.chatHeadMain {
+  min-width: 0;
+}
+
+.chatTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--fn-text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chatSub {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--fn-text-tertiary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.expertTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 6px;
+  background: var(--fn-bg-info-light);
+  color: var(--fn-accent);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.messages {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 20px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.msgRow {
+  display: flex;
+  gap: 9px;
+  max-width: 760px;
+}
+
+.msgRowMine {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+}
+
+.msgAvatar {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.msgBody {
+  min-width: 0;
+}
+
+.msgMeta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  color: var(--fn-text-tertiary);
+  margin-bottom: 4px;
+}
+
+.msgRowMine .msgMeta {
+  justify-content: flex-end;
+}
+
+.msgName {
+  color: var(--fn-text-secondary);
+  font-weight: 500;
+}
+
+.bubble {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--fn-assistant-bubble-bg, var(--fn-bg-secondary));
+  border: 1px solid var(--fn-border);
+  color: var(--fn-text-primary);
+  font-size: 13.5px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.bubbleMine {
+  background: var(--fn-accent);
+  border-color: transparent;
+  color: #fff;
+}
+
+.bubbleExpert {
+  border-color: var(--fn-accent);
+}
+
+.msgFoot {
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--fn-text-tertiary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.msgRowMine .msgFoot {
+  justify-content: flex-end;
+}
+
+.chatEmpty {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  color: var(--fn-text-tertiary);
+  font-size: 13px;
+}
+
+/* ── composer ──────────────────────────────────────────────────────── */
+
+.composer {
+  flex: none;
+  padding: 10px 20px 16px;
+}
+
+.composerBox {
+  border: 1px solid var(--fn-border);
+  border-radius: 12px;
+  background: var(--fn-bg-container);
+  padding: 8px 10px 6px;
+  transition: border-color 0.15s ease;
+}
+
+.composerBox:focus-within {
+  border-color: var(--fn-accent);
+}
+
+.composerRow {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.composerInput {
+  flex: 1;
+  min-height: 24px;
+  max-height: 160px;
+  border: none;
+  outline: none;
+  resize: none;
+  background: transparent;
+  color: var(--fn-text-primary);
+  font-size: 13.5px;
+  line-height: 1.6;
+  font-family: inherit;
+}
+
+.composerTools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  gap: 8px;
+}
+
+.composerHint {
+  font-size: 11.5px;
+  color: var(--fn-text-tertiary);
+}
+
+.expertToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--fn-border);
+  background: transparent;
+  color: var(--fn-text-secondary);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.expertToggleOn {
+  border-color: var(--fn-accent);
+  color: var(--fn-accent);
+  background: var(--fn-bg-info-light);
+}
+
+.send {
+  height: 28px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: var(--fn-accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.send:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* ── info panel ────────────────────────────────────────────────────── */
+
+.panel {
+  width: 268px;
+  min-width: 268px;
+  border-left: 1px solid var(--fn-border);
+  background: var(--fn-bg-sidebar);
+  padding: 16px 16px 24px;
+  overflow-y: auto;
+}
+
+.panelSection {
+  margin-bottom: 20px;
+}
+
+.panelTitle {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fn-text-secondary);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+
+.personAvatar {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.personName {
+  flex: 1;
+  min-width: 0;
+  font-size: 12.5px;
+  color: var(--fn-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.personRole {
+  font-size: 11px;
+  color: var(--fn-text-tertiary);
+}
+
+.panelNote {
+  font-size: 12px;
+  line-height: 1.65;
+  color: var(--fn-text-tertiary);
+}
+
+.panelCard {
+  border: 1px solid var(--fn-border);
+  border-radius: 9px;
+  padding: 9px 10px;
+  font-size: 12px;
+  color: var(--fn-text-secondary);
+  background: var(--fn-bg-container);
+}
+
+.panelLink {
+  border: none;
+  background: none;
+  color: var(--fn-accent);
+  font-size: 12px;
+  padding: 0;
+  cursor: pointer;
+}
+
+@media (max-width: 1180px) {
+  .panel {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .list {
+    width: 100%;
+    min-width: 0;
+  }
+  .shellWithChat .list {
+    display: none;
+  }
+}

@@ -19,6 +19,7 @@ from lingdawork.infra.db.repos.backends import BackendRepo
 from lingdawork.infra.db.repos.bridge_connections import BridgeConnectionRepo
 from lingdawork.infra.db.repos.care_push import CarePushRepo
 from lingdawork.infra.db.repos.channels import ChannelRepo
+from lingdawork.infra.db.repos.chat_groups import ChatGroupRepo
 from lingdawork.infra.db.repos.connectors import ConnectorRepo
 from lingdawork.infra.db.repos.control_files import ControlFileRepo
 from lingdawork.infra.db.repos.cron import CronJobRepo
@@ -69,6 +70,7 @@ class RepoBundle:
     thread_repo: ThreadRepo
     thread_message_repo: ThreadMessageRepo
     thread_share_repo: ThreadShareRepo
+    chat_group_repo: ChatGroupRepo
     trajectory_event_repo: TrajectoryEventRepo
     secret_repo: SecretRepo
     audit_repo: AuditRepo
@@ -112,6 +114,7 @@ class RepoBundle:
             thread_repo=ThreadRepo(db),
             thread_message_repo=ThreadMessageRepo(db),
             thread_share_repo=ThreadShareRepo(db),
+            chat_group_repo=ChatGroupRepo(db),
             trajectory_event_repo=TrajectoryEventRepo(db),
             secret_repo=secret_repo,
             audit_repo=AuditRepo(db),
@@ -200,6 +203,10 @@ class SharedServices:
     @property
     def thread_share_repo(self) -> ThreadShareRepo:
         return self.repos.thread_share_repo
+
+    @property
+    def chat_group_repo(self) -> ChatGroupRepo:
+        return self.repos.chat_group_repo
 
     @property
     def trajectory_event_repo(self) -> TrajectoryEventRepo:

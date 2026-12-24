@@ -1,6 +1,6 @@
 import { Layout } from "antd";
 import { lazy, Suspense, useEffect, useState, useCallback } from "react";
-import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { Routes, Route, useLocation, useNavigate, useParams } from "react-router-dom";
 import Sidebar from "../Sidebar";
 import Header from "../Header";
 import PageLoading from "../../components/PageLoading";
@@ -38,6 +38,7 @@ import { useRailShortcuts } from "../../hooks/useRailShortcuts";
 import { DESKTOP_CHROME_HEIGHT } from "../../utils/desktopChrome";
 
 const Chat = lazy(() => import("../../pages/Chat"));
+const GroupsPage = lazy(() => import("../../pages/Groups"));
 const WorkbenchPage = lazy(() => import("../../pages/Control/Workbench"));
 
 const { Content } = Layout;
@@ -52,6 +53,10 @@ function getSavedCollapsed(): boolean {
  * per thread without remounting the whole page.
  */
 function ChatWithKey() {
+  // 沟通 rooms ride the chat route shape (/chat/group/:groupId) so the shell,
+  // rails and header stay identical to an expert conversation.
+  const { groupId } = useParams<{ groupId?: string }>();
+  if (groupId) return <GroupsPage />;
   return <Chat />;
 }
 

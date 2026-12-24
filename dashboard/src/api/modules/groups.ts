@@ -1,0 +1,108 @@
+import { request } from "../request";
+
+export interface GroupMember {
+  user_id: number;
+  name: string;
+  username?: string | null;
+  role: "owner" | "member" | string;
+  is_owner: boolean;
+  is_me: boolean;
+  joined_at: number;
+}
+
+export interface GroupRecord {
+  group_id: string;
+  name: string;
+  description?: string | null;
+  owner_id: number;
+  agent_id: string | null;
+  thread_id: string | null;
+  color?: string | null;
+  icon_name?: string | null;
+  icon_url?: string | null;
+  created_at: number;
+  updated_at: number;
+  member_count: number;
+  members: GroupMember[];
+  last_seq: number;
+  unread_count: number;
+  is_owner: boolean;
+}
+
+export interface GroupMessage {
+  seq: number;
+  message_id: string | null;
+  role: "user" | "assistant";
+  text: string;
+  sender_user_id: number | null;
+  sender_name: string;
+  is_me: boolean;
+  addressed_expert: boolean;
+  created_at: number;
+}
+
+export interface GroupCandidate {
+  user_id: number;
+  name: string;
+  username?: string | null;
+  role?: string | null;
+  is_me: boolean;
+}
+
+export interface GroupCreateBody {
+  name: string;
+  description?: string | null;
+  agent_id: string;
+  member_ids?: number[];
+  color?: string | null;
+  icon_name?: string | null;
+  icon_url?: string | null;
+}
+
+export const groupsApi = {
+  list: () => request<GroupRecord[]>("/groups"),
+  get: (groupId: string) => request<GroupRecord>(`/groups/${groupId}`),
+  create: (body: GroupCreateBody) =>
+    request<GroupRecord>("/groups", {
+      method: "POST",
+      body: JSON.stringify(body),
+    }),
+  update: (
+    groupId: string,
+    body: Partial<
+      Pick<GroupCreateBody, "name" | "description" | "color" | "icon_name" | "icon_url"> & {
+        agent_id: string;
+      }
+    >,
+  ) =>
+    request<GroupRecord>(`/groups/${groupId}`, {
+      method: "PATCH",
+      body: JSON.stringify(body),
+    }),
+  remove: (groupId: string) =>
+    request<void>(`/groups/${groupId}`, { method: "DELETE" }),
+  addMembers: (groupId: string, userIds: number[]) =>
+    request<GroupRecord>(`/groups/${groupId}/members`, {
+      method: "POST",
+      body: JSON.stringify({ user_ids: userIds }),
+    }),
+  removeMember: (groupId: string, userId: number) =>
+    request<GroupRecord>(`/groups/${groupId}/members/${userId}`, {
+      method: "DELETE",
+    }),
+  messages: (groupId: string, limit = 50, beforeSeq?: number) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (beforeSeq != null) params.set("before_seq", String(beforeSeq));
+    return request<{ items: GroupMessage[]; has_more: boolean; last_seq: number }>(
+      `/groups/${groupId}/messages?${params.toString()}`,
+    );
+  },
+  send: (groupId: string, text: string, addressExpert = false) =>
+    request<GroupMessage>(`/groups/${groupId}/messages`, {
+      method: "POST",
+      body: JSON.stringify({ text, address_expert: addressExpert }),
+    }),
+  markRead: (groupId: string) =>
+    request<{ ok: boolean }>(`/groups/${groupId}/read`, { method: "POST" }),
+  candidates: () => request<GroupCandidate[]>("/groups/people/candidates"),
+};

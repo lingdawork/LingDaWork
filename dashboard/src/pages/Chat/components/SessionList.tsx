@@ -9,7 +9,7 @@ import {
   useEffect,
 } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import { Dropdown } from "antd";
 import type { MenuProps } from "antd";
 import {
@@ -74,6 +74,8 @@ import AgentUnreadBadge from "./AgentUnreadBadge";
 import ExpertNameLabel from "./ExpertNameLabel";
 import ExpertNavActions, { ExpertPinMark } from "./ExpertNavActions";
 import { canEditExpertFromChat } from "./canEditExpertFromChat";
+import GroupList from "../../Groups/GroupList";
+import { groupsApi, type GroupRecord } from "../../../api/modules/groups";
 
 const ChatEditExpertDrawer = lazy(() => import("./ChatEditExpertDrawer"));
 import {
@@ -654,23 +656,70 @@ export default function SessionList({
 }: SessionListProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
   const liveWorkingIds = useSessionWorkIds();
   const [searchQuery, setSearchQuery] = useState("");
   const [showingHidden, setShowingHidden] = useState(false);
   const [editAgent, setEditAgent] = useState<LingDaWorkAgent | null>(null);
   const editDrawerMounted = useRef(false);
   if (editAgent) editDrawerMounted.current = true;
-  const [navScope, setNavScope] = useState<ChatNavScope>(() =>
-    initialChatNavScope(
+  const [navScope, setNavScope] = useState<ChatNavScope>(() => {
+    // 沟通 hands the tabs back through router state, so the scope the user
+    // picked there survives the trip back to the chat shell.
+    const fromState = (location.state as { chatNavScope?: ChatNavScope } | null)
+      ?.chatNavScope;
+    if (fromState) return fromState;
+    return initialChatNavScope(
       agents.find((agent) => agent.agent_id === activeAgentId),
-    ),
-  );
+    );
+  });
   const { filterVisible, pickHidden, hide, unhide, canHide } =
     useHiddenSharedExperts();
   const { pinnedIds, isPinned, togglePin } = usePinnedExperts();
   const { mode: sortMode, setMode: setSortMode } = useExpertSort();
   const navCreate = useChatNavDrawers();
   const [refreshingSessions, setRefreshingSessions] = useState(false);
+
+  // 沟通 scope: rooms live outside the agent catalog, so they load on demand.
+  const [rooms, setRooms] = useState<GroupRecord[]>([]);
+  const [roomsLoading, setRoomsLoading] = useState(false);
+  const reloadRooms = useCallback(async () => {
+    setRoomsLoading(true);
+    try {
+      setRooms(await groupsApi.list());
+    } catch {
+      setRooms([]);
+    } finally {
+      setRoomsLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    if (navScope !== "groups") return;
+    let cancelled = false;
+    setRoomsLoading(true);
+    void groupsApi
+      .list()
+      .then((rows) => {
+        if (!cancelled) setRooms(rows);
+      })
+      .catch(() => {
+        if (!cancelled) setRooms([]);
+      })
+      .finally(() => {
+        if (!cancelled) setRoomsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [navScope]);
+
+  // A room is the scope's working surface, so opening 沟通 steps into the first
+  // room instead of leaving an empty column next to a chat that looks active.
+  useEffect(() => {
+    if (navScope !== "groups" || rooms.length === 0) return;
+    if (location.pathname.startsWith("/chat/group/")) return;
+    navigate(`/chat/group/${rooms[0].group_id}`, { replace: true });
+  }, [navScope, rooms, location.pathname, navigate]);
 
   const hiddenAgents = useMemo(
     () =>
@@ -898,6 +947,34 @@ export default function SessionList({
       />
     );
   };
+
+  if (navScope === "groups") {
+    return (
+      <div className={styles.sessionList}>
+        <div className={styles.sessionScopeRow}>
+          <ChatNavScopeTabs value={navScope} onChange={setNavScope} />
+        </div>
+        <div className={styles.sessionCreateRow}>
+          <ChatNavCreateButton
+            scope={navScope}
+            onCreate={() => navCreate.open(navScope)}
+          />
+          <SessionRefreshButton
+            busy={roomsLoading}
+            onClick={() => void reloadRooms()}
+          />
+        </div>
+        <ChatNavDrawerHost scope={navCreate.scope} onClose={navCreate.close} />
+        <GroupList
+          fill
+          groups={rooms}
+          loading={roomsLoading}
+          onSelect={(group) => navigate(`/chat/group/${group.group_id}`)}
+          onCreate={() => navCreate.open("groups")}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className={styles.sessionList}>

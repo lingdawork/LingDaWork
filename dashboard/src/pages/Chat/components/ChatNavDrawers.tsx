@@ -9,6 +9,7 @@ import CreateFromExpertDrawer, {
 } from "../../Experts/components/CreateFromExpertDrawer";
 import type { ExpertSummary } from "../../Experts/components/ExpertCard";
 import TeamDrawer from "../../Experts/components/TeamDrawer";
+import GroupCreateDrawer from "../../Groups/CreateGroupDrawer";
 import { apiErrorMessage } from "../../../utils/apiError";
 import { isOwnedExpert } from "../../../utils/sharedExpert";
 import type { ChatNavScope } from "../utils/chatNavScope";
@@ -52,6 +53,9 @@ export function ChatNavDrawers({
             void refresh({ silent: true, force: true });
           }}
         />
+      ) : null}
+      {scope === "groups" ? (
+        <GroupCreateDrawer open onClose={onClose} />
       ) : null}
       {scope === "cloud" ? (
         <BridgeSettingsPanel createOnly onDismiss={onClose} />

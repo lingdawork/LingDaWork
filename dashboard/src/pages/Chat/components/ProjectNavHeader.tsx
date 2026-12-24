@@ -8,6 +8,7 @@ import styles from "../index.module.less";
 const SCOPE_LABEL: Record<ChatNavScope, { key: string; fallback: string }> = {
   experts: { key: "chat.navScopeExperts", fallback: "专家" },
   teams: { key: "chat.navScopeTeams", fallback: "团队" },
+  groups: { key: "chat.navScopeGroups", fallback: "沟通" },
   cloud: { key: "chat.navScopeCloud", fallback: "云端" },
 };
 
@@ -24,6 +25,7 @@ const SORT_OPTIONS: {
 const CREATE_LABEL: Record<ChatNavScope, { key: string; fallback: string }> = {
   experts: { key: "chat.navCreateExpert", fallback: "创建专家" },
   teams: { key: "chat.navCreateTeam", fallback: "创建团队" },
+  groups: { key: "chat.navCreateGroup", fallback: "创建群聊" },
   cloud: { key: "chat.navCreateCloud", fallback: "添加云端" },
 };
 

@@ -1,0 +1,480 @@
+"""Group chat rooms: people-first channels with one expert on call.
+
+A room is stored as ``chat_groups`` plus a shared ``thread_messages`` wall.
+Members are users, so the wall is readable by everyone in the room even though
+the thread itself belongs to the creator. Chat turns still go through the
+normal agent path; this router only owns the people side.
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any, cast
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+
+from lingdawork.api.common.agent import require_agent_row
+from lingdawork.api.deps import current_user, get_server
+from lingdawork.infra.db.repos._base import now_ts
+from lingdawork.infra.db.repos.chat_groups import (
+    ROLE_MEMBER,
+    ROLE_OWNER,
+    ChatGroupMemberRow,
+    ChatGroupRow,
+)
+from lingdawork.infra.db.repos.thread_messages import ThreadMessageInput
+from lingdawork.infra.errors import ErrorCode, LingDaWorkError
+from lingdawork.infra.utils.ulid import new_ulid
+
+router = APIRouter()
+
+GROUP_CHANNEL = "group"
+_HISTORY_LIMIT_DEFAULT = 50
+_HISTORY_LIMIT_MAX = 200
+
+
+class GroupCreateBody(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=500)
+    agent_id: str = Field(description="The expert on call in this room")
+    member_ids: list[int] = Field(default_factory=list)
+    color: str | None = None
+    icon_name: str | None = None
+    icon_url: str | None = None
+
+
+class GroupPatchBody(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=64)
+    description: str | None = Field(default=None, max_length=500)
+    color: str | None = None
+    icon_name: str | None = None
+    icon_url: str | None = None
+    agent_id: str | None = None
+
+
+class MemberAddBody(BaseModel):
+    user_ids: list[int] = Field(min_length=1)
+
+
+class MessageBody(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+    client_message_id: str | None = Field(default=None, max_length=128)
+    address_expert: bool = Field(
+        default=False,
+        description="Mark the message as addressed to the room expert",
+    )
+
+
+def _repos(server: Any) -> Any:
+    return server.services.repos
+
+
+def _groups(server: Any) -> Any:
+    return server.services.repos.chat_group_repo
+
+
+def _thread_registry(server: Any) -> Any:
+    from lingdawork.infra.gateway.threads import ThreadRegistry  # noqa: PLC0415
+
+    assert ThreadRegistry is not None
+    return server.app_runtime.gateway.thread_registry
+
+
+def _user_label(user: Any) -> str:
+    for attr in ("display_name", "username", "email"):
+        value = getattr(user, attr, None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return f"用户{getattr(user, 'id', '')}"
+
+
+def _ensure_member(server: Any, group: ChatGroupRow, user_id: int) -> ChatGroupMemberRow:
+    member = _groups(server).member(group.group_id, user_id)
+    if member is None:
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "not a member of this group")
+    return member
+
+
+def _ensure_owner(server: Any, group: ChatGroupRow, user_id: int) -> None:
+    if group.owner_id != user_id:
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "only the owner may change this group")
+
+
+def _load_group(server: Any, group_id: str) -> ChatGroupRow:
+    group = _groups(server).get(group_id)
+    if group is None:
+        raise LingDaWorkError(ErrorCode.NOT_FOUND, f"group {group_id!r} not found")
+    return group
+
+
+def _member_payload(member: ChatGroupMemberRow, *, viewer_id: int) -> dict[str, Any]:
+    name = (member.display_name or member.username or "").strip() or f"用户{member.user_id}"
+    return {
+        "user_id": member.user_id,
+        "name": name,
+        "username": member.username,
+        "role": member.role,
+        "is_owner": member.role == ROLE_OWNER,
+        "is_me": member.user_id == viewer_id,
+        "joined_at": member.joined_at,
+    }
+
+
+def _group_payload(
+    server: Any,
+    group: ChatGroupRow,
+    *,
+    viewer_id: int,
+) -> dict[str, Any]:
+    members = _groups(server).members(group.group_id)
+    head = 0
+    mine = next((m for m in members if m.user_id == viewer_id), None)
+    if group.thread_id:
+        try:
+            head = _repos(server).thread_message_repo.head(group.thread_id)
+        except Exception:  # pragma: no cover - a fresh room has no projection yet
+            head = 0
+    unread = max(0, head - (mine.last_read_seq if mine else 0))
+    return {
+        "group_id": group.group_id,
+        "name": group.name,
+        "description": group.description,
+        "owner_id": group.owner_id,
+        "agent_id": group.agent_id,
+        "thread_id": group.thread_id,
+        "color": group.color,
+        "icon_name": group.icon_name,
+        "icon_url": group.icon_url,
+        "created_at": group.created_at,
+        "updated_at": group.updated_at,
+        "member_count": len(members),
+        "members": [_member_payload(m, viewer_id=viewer_id) for m in members],
+        "last_seq": head,
+        "unread_count": unread,
+        "is_owner": group.owner_id == viewer_id,
+    }
+
+
+def _message_text(raw: str) -> str:
+    try:
+        wire = json.loads(raw)
+    except json.JSONDecodeError:
+        return ""
+    data = wire.get("data") if isinstance(wire, dict) else None
+    if not isinstance(data, dict):
+        return ""
+    content = data.get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for block in content:
+            if isinstance(block, dict) and str(block.get("type") or "") == "text":
+                parts.append(str(block.get("text") or ""))
+        return "".join(parts)
+    return ""
+
+
+def _message_meta(raw: str) -> dict[str, Any]:
+    try:
+        wire = json.loads(raw)
+    except json.JSONDecodeError:
+        return {}
+    data = wire.get("data") if isinstance(wire, dict) else None
+    if not isinstance(data, dict):
+        return {}
+    meta = data.get("additional_kwargs")
+    return meta if isinstance(meta, dict) else {}
+
+
+def _serialize_message(
+    row: Any,
+    *,
+    viewer_id: int,
+    names: dict[int, str],
+) -> dict[str, Any]:
+    meta = _message_meta(row.message_json)
+    sender_id = meta.get("speaker_user_id")
+    sender_uid = int(sender_id) if isinstance(sender_id, int) else None
+    role = "assistant" if row.role in {"ai", "assistant"} else "user"
+    sender_name = ""
+    if sender_uid is not None:
+        sender_name = names.get(sender_uid) or str(meta.get("speaker_name") or "")
+    elif role == "assistant":
+        sender_name = str(meta.get("speaker_name") or "")
+    return {
+        "seq": row.seq,
+        "message_id": row.message_id,
+        "role": role,
+        "text": _message_text(row.message_json),
+        "sender_user_id": sender_uid,
+        "sender_name": sender_name,
+        "is_me": sender_uid is not None and sender_uid == viewer_id,
+        "addressed_expert": bool(meta.get("address_expert")),
+        "created_at": row.created_at,
+    }
+
+
+def _room_session_key(group_id: str, agent_id: str) -> str:
+    return f"{agent_id}:{GROUP_CHANNEL}:{group_id}:room"
+
+
+@router.get("/groups", summary="List group chats I belong to")
+async def list_groups(
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> list[dict[str, Any]]:
+    rows = _groups(server).list_for_user(user.id)
+    return [_group_payload(server, row, viewer_id=user.id) for row in rows]
+
+
+@router.post("/groups", summary="Create a group chat")
+async def create_group(
+    body: GroupCreateBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    require_agent_row(body.agent_id, user=user, as_user=None, server=server)
+    group_id = f"grp_{new_ulid()}"
+    thread_id = f"thr_{new_ulid()}"
+    theme = str(body.color or "blue").strip()[:32]
+    _thread_registry(server).create_thread(
+        agent_id=body.agent_id,
+        user_id=user.id,
+        channel_type=GROUP_CHANNEL,
+        session_key=_room_session_key(group_id, body.agent_id),
+        title=f"{body.name.strip()}",
+        last_active=now_ts(),
+        thread_id=thread_id,
+    )
+    group = _groups(server).create(
+        group_id=group_id,
+        name=body.name.strip(),
+        owner_id=user.id,
+        description=(body.description or "").strip() or None,
+        agent_id=body.agent_id,
+        color=theme,
+        icon_name=body.icon_name or "messages-square",
+        icon_url=body.icon_url,
+        thread_id=thread_id,
+    )
+    _groups(server).add_member(group_id, user.id, role=ROLE_OWNER)
+    for uid in dict.fromkeys(int(x) for x in body.member_ids):
+        if uid == user.id:
+            continue
+        if _repos(server).user_repo.get(uid) is None:
+            continue
+        _groups(server).add_member(group_id, uid, role=ROLE_MEMBER)
+    return _group_payload(server, group, viewer_id=user.id)
+
+
+@router.get("/groups/{group_id}", summary="One group chat")
+async def get_group(
+    group_id: str,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    return _group_payload(server, group, viewer_id=user.id)
+
+
+@router.patch("/groups/{group_id}", summary="Rename or retheme a group chat")
+async def patch_group(
+    group_id: str,
+    body: GroupPatchBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_owner(server, group, user.id)
+    if body.agent_id is not None and body.agent_id != group.agent_id:
+        require_agent_row(body.agent_id, user=user, as_user=None, server=server)
+    updated = _groups(server).update(
+        group_id,
+        name=body.name.strip() if body.name else None,
+        description=body.description,
+        agent_id=body.agent_id,
+        color=body.color,
+        icon_name=body.icon_name,
+        icon_url=body.icon_url,
+    )
+    assert updated is not None
+    return _group_payload(server, updated, viewer_id=user.id)
+
+
+@router.delete("/groups/{group_id}", status_code=204, summary="Delete a group chat")
+async def delete_group(
+    group_id: str,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> None:
+    group = _load_group(server, group_id)
+    _ensure_owner(server, group, user.id)
+    _groups(server).delete(group_id)
+    if group.thread_id:
+        try:
+            _thread_registry(server).delete_thread(group.thread_id)
+        except Exception:  # pragma: no cover - orphan threads are harmless
+            pass
+
+
+@router.post("/groups/{group_id}/members", summary="Add people to a group chat")
+async def add_members(
+    group_id: str,
+    body: MemberAddBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    for uid in dict.fromkeys(int(x) for x in body.user_ids):
+        if _repos(server).user_repo.get(uid) is None:
+            continue
+        _groups(server).add_member(group_id, uid)
+    return _group_payload(server, group, viewer_id=user.id)
+
+
+@router.delete("/groups/{group_id}/members/{member_user_id}", summary="Remove a person")
+async def remove_member(
+    group_id: str,
+    member_user_id: int,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    leaving_self = member_user_id == user.id
+    if not leaving_self:
+        _ensure_owner(server, group, user.id)
+    if member_user_id == group.owner_id:
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "the owner cannot leave the group")
+    _groups(server).remove_member(group_id, member_user_id)
+    return _group_payload(server, group, viewer_id=user.id)
+
+
+@router.get("/groups/{group_id}/messages", summary="Group chat history")
+async def list_messages(
+    group_id: str,
+    limit: int = _HISTORY_LIMIT_DEFAULT,
+    before_seq: int | None = None,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    if not group.thread_id:
+        return {"items": [], "has_more": False, "last_seq": 0}
+    capped = max(1, min(int(limit), _HISTORY_LIMIT_MAX))
+    rows, has_more = _repos(server).thread_message_repo.page(
+        group.thread_id,
+        limit=capped,
+    )
+    if before_seq is not None:
+        rows = [r for r in rows if r.seq < int(before_seq)]
+    members = _groups(server).members(group.group_id)
+    names = {
+        m.user_id: (m.display_name or m.username or f"用户{m.user_id}")
+        for m in members
+    }
+    items = [_serialize_message(r, viewer_id=user.id, names=names) for r in rows]
+    last_seq = items[-1]["seq"] if items else 0
+    return {"items": items, "has_more": has_more, "last_seq": last_seq}
+
+
+@router.post("/groups/{group_id}/messages", summary="Send a group message")
+async def send_message(
+    group_id: str,
+    body: MessageBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    if not group.thread_id:
+        raise LingDaWorkError(ErrorCode.NOT_FOUND, "group has no conversation thread")
+    text = body.text.strip()
+    if not text:
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "empty message")
+    payload = {
+        "type": "human",
+        "data": {
+            "content": text,
+            "additional_kwargs": {
+                "speaker_user_id": user.id,
+                "speaker_name": _user_label(user),
+                "address_expert": bool(body.address_expert),
+            },
+            "response_metadata": {},
+            "type": "human",
+            "name": None,
+            "id": body.client_message_id,
+        },
+    }
+    message_id = body.client_message_id or f"msg_{new_ulid()}"
+    _repos(server).thread_message_repo.append_if_ready(
+        group.thread_id,
+        [
+            ThreadMessageInput(
+                message_id=message_id,
+                role="human",
+                message_json=json.dumps(payload, ensure_ascii=False),
+                created_at=now_ts(),
+            )
+        ],
+    )
+    _groups(server).touch(group_id)
+    head = _repos(server).thread_message_repo.head(group.thread_id)
+    _groups(server).set_last_read(group_id, user.id, head)
+    return {
+        "seq": head,
+        "message_id": message_id,
+        "text": text,
+        "sender_user_id": user.id,
+        "sender_name": _user_label(user),
+        "is_me": True,
+        "addressed_expert": bool(body.address_expert),
+        "created_at": now_ts(),
+    }
+
+
+@router.post("/groups/{group_id}/read", summary="Mark the room as read")
+async def mark_read(
+    group_id: str,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    if group.thread_id:
+        head = _repos(server).thread_message_repo.head(group.thread_id)
+        _groups(server).set_last_read(group_id, user.id, head)
+    return {"ok": True}
+
+
+@router.get("/groups/people/candidates", summary="People I can add to a group chat")
+async def candidates(
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> list[dict[str, Any]]:
+    """Room-gettable users: everyone the caller may see, minus disabled accounts."""
+    repo = _repos(server).user_repo
+    rows = repo.list()
+    people: list[dict[str, Any]] = []
+    for row in rows:
+        uid = int(getattr(row, "id", 0) or 0)
+        if not uid:
+            continue
+        if bool(getattr(row, "disabled", False)):
+            continue
+        people.append(
+            {
+                "user_id": uid,
+                "name": _user_label(row),
+                "username": getattr(row, "username", None),
+                "role": getattr(row, "role", None),
+                "is_me": uid == user.id,
+            }
+        )
+    return people

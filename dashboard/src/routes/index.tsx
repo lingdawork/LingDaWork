@@ -160,6 +160,8 @@ export function resolveSelectedKey(pathname: string): string {
 export const routeConfigs: RouteConfig[] = [
   // Chat (handled via ChatWithKey wrapper in MainLayout)
   { path: "/chat", element: null, useWrapper: true },
+  // 沟通: a group room reuses the chat shell; listed before the agent routes.
+  { path: "/chat/group/:groupId", element: null, useWrapper: true },
   { path: "/chat/:agentId", element: null, useWrapper: true },
   { path: "/chat/:agentId/:threadId", element: null, useWrapper: true },
 

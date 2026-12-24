@@ -31,6 +31,14 @@ const NAV_SCOPE_LABELS: Record<
     hintKey: "chat.navScopeEmptyTeamsHint",
     hintFallback: "把几个专家组成团队，一起处理同一件事。",
   },
+  groups: {
+    key: "chat.navScopeGroups",
+    fallback: "沟通",
+    emptyKey: "chat.navScopeEmptyGroups",
+    emptyFallback: "还没有群聊",
+    hintKey: "chat.navScopeEmptyGroupsHint",
+    hintFallback: "把人拉进一个房间，需要的时候再把专家叫进来。",
+  },
   cloud: {
     key: "chat.navScopeCloud",
     fallback: "云端",
@@ -50,6 +58,10 @@ const NAV_SCOPE_CREATE: Record<
     key: "chat.navScopeCreateTeam",
     fallback: "创建第一个团队",
   },
+  groups: {
+    key: "chat.navScopeCreateGroup",
+    fallback: "创建第一个群聊",
+  },
   cloud: {
     key: "chat.navScopeCreateCloud",
     fallback: "添加云端协同",
@@ -62,6 +74,7 @@ const NAV_CREATE_BUTTON: Record<
 > = {
   experts: { key: "chat.navCreateExpert", fallback: "创建专家" },
   teams: { key: "chat.navCreateTeam", fallback: "创建团队" },
+  groups: { key: "chat.navCreateGroup", fallback: "创建群聊" },
   cloud: { key: "chat.navCreateCloud", fallback: "添加云端" },
 };
 
