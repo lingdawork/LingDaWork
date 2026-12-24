@@ -194,7 +194,7 @@ export default function ModelPricingModal({
           </div>
           {rows.map((row, index) => (
             <div
-              key={`${index}-${row.model}`}
+              key={index}
               style={{
                 display: "grid",
                 gridTemplateColumns: "2fr repeat(4, 1fr) 40px",
