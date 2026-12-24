@@ -85,6 +85,31 @@ export interface UsagePriceEntry {
   cache_write: number | null;
 }
 
+export type UsageBudgetState =
+  | "ok"
+  | "warning"
+  | "exceeded"
+  | "not_configured"
+  | "no_price_book"
+  | "currency_mismatch";
+
+export interface UsageBudgetStatus {
+  configured: boolean;
+  monthly_limit: number;
+  currency: string;
+  warn_percent: number;
+  spent: number | null;
+  remaining: number | null;
+  used_percent: number | null;
+  status: UsageBudgetState;
+  priced_percent: number;
+  unpriced_models: string[];
+  spend_currency: string;
+  month_start: string;
+  month_end: string;
+  price_book_configured: boolean;
+}
+
 export interface UsagePriceBook {
   currency: string;
   configured: boolean;

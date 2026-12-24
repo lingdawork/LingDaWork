@@ -75,3 +75,29 @@ PUT /api/usage/pricing
 ## Excel 导出
 
 配置价格簿后，Token 统计导出的 `明细` 工作表会多出一列 `估算费用（币种）`，TOTAL 行同时汇总；未定价模型的该列为空，不做猜测。其余按天/按专家/按模型页仍以 token 为主。
+
+## 月度预算与站内告警
+
+管理员可在 Token 统计页点「月度预算」，设置自然月估算费用上限与预警比例（默认 80%）。
+
+- 预算按**全局当月**统计，不受页面时间窗口、专家或模型筛选影响。
+- 达到预警比例显示黄色提示，达到 100% 显示红色“已超预算”；未配置价格簿或币种不一致时返回明确状态，不计算使用率。
+- 预算为 0 表示关闭。
+- 这只是**站内提示**：不拦截模型调用、不扣减配额、不发送邮件/IM，也不替代财务账单。
+
+接口（仅管理员）：
+
+```http
+GET /api/usage/budget
+PUT /api/usage/budget
+```
+
+`PUT` 请求体：
+
+```json
+{ "monthly_limit": 100, "currency": "USD", "warn_percent": 80 }
+```
+
+返回 `status` 取值：`ok`、`warning`、`exceeded`、`not_configured`、`no_price_book`、`currency_mismatch`，并带 `spent`、`remaining`、`used_percent`、`priced_percent` 与当月起止时间。
+
+预算使用价格簿估算，未定价模型会导致金额偏低；页面会用价格覆盖率提示这一点。

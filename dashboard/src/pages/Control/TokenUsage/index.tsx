@@ -15,6 +15,7 @@ import {
   Activity,
   DollarSign,
   Download,
+  Gauge,
   Layers,
   LayoutGrid,
   MessageSquare,
@@ -30,6 +31,7 @@ import { message } from "../../../utils/antdMessage";
 import { saveBlobAsFile } from "../../../utils/saveBlobAsFile";
 import { usageApi, type UsageQueryScope } from "../../../api/modules/usage";
 import type {
+  UsageBudgetStatus,
   UsageContextResponse,
   UsageLedgerResponse,
   UsageOverviewResponse,
@@ -41,6 +43,7 @@ import type {
   UsageViewTab,
 } from "../../../api/types/usage";
 import { ContextView } from "./components/ContextView";
+import BudgetModal from "./components/BudgetModal";
 import ModelPricingModal from "./components/ModelPricingModal";
 import { OverviewView } from "./components/OverviewView";
 import { RequestsView } from "./components/RequestsView";
@@ -113,6 +116,8 @@ export default function TokenUsagePage() {
   const [loadingLedger, setLoadingLedger] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [pricingOpen, setPricingOpen] = useState(false);
+  const [budgetOpen, setBudgetOpen] = useState(false);
+  const [budget, setBudget] = useState<UsageBudgetStatus | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -168,6 +173,25 @@ export default function TokenUsagePage() {
       alive = false;
     };
   }, [isAdmin]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setBudget(null);
+      return;
+    }
+    let alive = true;
+    usageApi
+      .getBudget()
+      .then((status) => {
+        if (alive) setBudget(status);
+      })
+      .catch(() => {
+        if (alive) setBudget(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [isAdmin, reloadToken]);
 
   // Fetch active tab main data
   useEffect(() => {
@@ -341,6 +365,44 @@ export default function TokenUsagePage() {
     all: t("tokenUsage.allTime"),
   };
 
+  const budgetMessage = (() => {
+    if (!budget) return "";
+    const money = (value: number | null) => {
+      if (value == null) return "-";
+      try {
+        return new Intl.NumberFormat(locale, {
+          style: "currency",
+          currency: budget.currency,
+          maximumFractionDigits: value < 0.01 ? 6 : 2,
+        }).format(value);
+      } catch {
+        return `${budget.currency} ${value.toFixed(4)}`;
+      }
+    };
+    if (budget.status === "exceeded" || budget.status === "warning") {
+      return t(
+        budget.status === "exceeded"
+          ? "tokenUsage.budget.exceeded"
+          : "tokenUsage.budget.warning",
+        {
+          spent: money(budget.spent),
+          percent: (budget.used_percent ?? 0).toFixed(1),
+          warn: budget.warn_percent,
+        },
+      );
+    }
+    if (budget.status === "currency_mismatch") {
+      return t("tokenUsage.budget.mismatch", {
+        budget: budget.currency,
+        spend: budget.spend_currency,
+      });
+    }
+    if (budget.status === "no_price_book") {
+      return t("tokenUsage.budget.noBook");
+    }
+    return "";
+  })();
+
   return (
     <PageShell
       title={t("tokenUsage.title")}
@@ -350,12 +412,20 @@ export default function TokenUsagePage() {
       actions={
         <>
           {isAdmin ? (
-            <Button
-              icon={<DollarSign size={15} />}
-              onClick={() => setPricingOpen(true)}
-            >
-              {t("tokenUsage.priceBook")}
-            </Button>
+            <>
+              <Button
+                icon={<Gauge size={15} />}
+                onClick={() => setBudgetOpen(true)}
+              >
+                {t("tokenUsage.budgetButton")}
+              </Button>
+              <Button
+                icon={<DollarSign size={15} />}
+                onClick={() => setPricingOpen(true)}
+              >
+                {t("tokenUsage.priceBook")}
+              </Button>
+            </>
           ) : null}
           <Button
             icon={<Download size={15} />}
@@ -471,6 +541,36 @@ export default function TokenUsagePage() {
         </div>
 
         <div ref={bodyRef} className={styles.studioBody}>
+          {isAdmin && budget && budget.status !== "ok" ? (
+            <Alert
+              type={
+                budget.status === "exceeded"
+                  ? "error"
+                  : budget.status === "warning"
+                  ? "warning"
+                  : "info"
+              }
+              showIcon
+              style={{ marginBottom: 12 }}
+              message={budgetMessage}
+              description={
+                budget.priced_percent < 100 &&
+                budget.unpriced_models.length > 0 &&
+                (budget.status === "warning" || budget.status === "exceeded")
+                  ? t("tokenUsage.budget.coverage", {
+                      percent: budget.priced_percent.toFixed(1),
+                      models: budget.unpriced_models.join(", "),
+                    })
+                  : undefined
+              }
+              action={
+                <Button size="small" onClick={() => setBudgetOpen(true)}>
+                  {t("tokenUsage.budget.configure")}
+                </Button>
+              }
+            />
+          ) : null}
+
           {errorMsg && (
             <Alert
               type="error"
@@ -545,12 +645,19 @@ export default function TokenUsagePage() {
         </div>
 
         {isAdmin ? (
-          <ModelPricingModal
-            open={pricingOpen}
-            models={overviewData?.filter_options.models ?? []}
-            onClose={() => setPricingOpen(false)}
-            onSaved={() => setReloadToken((value) => value + 1)}
-          />
+          <>
+            <BudgetModal
+              open={budgetOpen}
+              onClose={() => setBudgetOpen(false)}
+              onSaved={(status) => setBudget(status)}
+            />
+            <ModelPricingModal
+              open={pricingOpen}
+              models={overviewData?.filter_options.models ?? []}
+              onClose={() => setPricingOpen(false)}
+              onSaved={() => setReloadToken((value) => value + 1)}
+            />
+          </>
         ) : null}
 
         <div className={styles.studioDisclaimer}>

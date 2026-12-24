@@ -894,3 +894,63 @@ async def test_price_book_requires_admin_and_overview_reports_cost(env: Any) -> 
     top = overview.json()["top_models"][0]
     assert top["key"] == "openai:gpt-4o-mini"
     assert top["estimated_cost"] == 0.000595
+
+
+async def test_budget_requires_admin_and_reports_threshold(env: Any) -> None:
+    _client, srv, admin_auth, alice_auth, ctx = env
+    client = _client
+
+    denied = await client.get("/api/usage/budget", headers=alice_auth)
+    assert denied.status_code == 403, denied.text
+
+    empty = await client.get("/api/usage/budget", headers=admin_auth)
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["status"] == "not_configured"
+
+    await client.put(
+        "/api/usage/pricing",
+        headers=admin_auth,
+        json={
+            "currency": "USD",
+            "models": {"openai:gpt-4o-mini": {"input": 2, "output": 10, "cache_read": 0.5}},
+        },
+    )
+    srv.services.usage_repo.record(
+        agent_id="agt1",
+        user_id=ctx["alice_id"],
+        thread_id="t-budget",
+        model="openai:gpt-4o-mini",
+        input_tokens=100,
+        uncached_input_tokens=30,
+        cache_read_tokens=70,
+        output_tokens=50,
+    )
+
+    saved = await client.put(
+        "/api/usage/budget",
+        headers=admin_auth,
+        json={"monthly_limit": 0.001, "currency": "USD", "warn_percent": 50},
+    )
+    assert saved.status_code == 200, saved.text
+    body = saved.json()
+    assert body["status"] == "warning"
+    assert body["spent"] == 0.000595
+    assert body["used_percent"] == 59.5
+    assert body["remaining"] == 0.000405
+
+    exceeded = await client.put(
+        "/api/usage/budget",
+        headers=admin_auth,
+        json={"monthly_limit": 0.0005, "currency": "USD", "warn_percent": 50},
+    )
+    assert exceeded.status_code == 200, exceeded.text
+    assert exceeded.json()["status"] == "exceeded"
+    assert exceeded.json()["remaining"] == 0.0
+
+    mismatch = await client.put(
+        "/api/usage/budget",
+        headers=admin_auth,
+        json={"monthly_limit": 10, "currency": "EUR", "warn_percent": 80},
+    )
+    assert mismatch.status_code == 200, mismatch.text
+    assert mismatch.json()["status"] == "currency_mismatch"

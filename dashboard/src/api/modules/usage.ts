@@ -3,6 +3,7 @@ import type {
   UsageContextResponse,
   UsageExportResult,
   UsageLedgerResponse,
+  UsageBudgetStatus,
   UsageOverviewResponse,
   UsagePriceBook,
   UsagePriceEntry,
@@ -100,6 +101,19 @@ export const usageApi = {
         agentId: scope.agentId,
       })}`,
     ),
+
+  getBudget: (): Promise<UsageBudgetStatus> =>
+    request<UsageBudgetStatus>("/usage/budget"),
+
+  saveBudget: (body: {
+    monthly_limit: number;
+    currency: string;
+    warn_percent: number;
+  }): Promise<UsageBudgetStatus> =>
+    request<UsageBudgetStatus>("/usage/budget", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
 
   getPricing: (): Promise<UsagePriceBook> =>
     request<UsagePriceBook>("/usage/pricing"),

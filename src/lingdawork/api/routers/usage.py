@@ -17,6 +17,7 @@ Query params:
 from __future__ import annotations
 
 import re
+import time
 from io import BytesIO
 from typing import Any, cast
 
@@ -34,6 +35,13 @@ from lingdawork.infra.usage.analytics import (
     build_usage_ledger,
     build_usage_overview,
     build_usage_sessions,
+)
+from lingdawork.infra.usage.budget import (
+    UsageBudget,
+    build_budget_status,
+    load_budget,
+    month_bounds,
+    save_budget,
 )
 from lingdawork.infra.usage.pricing import (
     ModelPrice,
@@ -64,6 +72,12 @@ class PriceBookBody(BaseModel):
     models: dict[str, ModelPriceBody] = Field(default_factory=dict)
 
 
+class BudgetBody(BaseModel):
+    monthly_limit: float = Field(ge=0, le=1_000_000_000, description="0 disables the budget.")
+    currency: str = Field(default="USD", min_length=1, max_length=8)
+    warn_percent: int = Field(default=80, ge=1, le=100)
+
+
 def _assert_admin(user: Any) -> None:
     if not user.is_admin:
         raise LingDaWorkError(ErrorCode.FORBIDDEN, "admin required")
@@ -83,6 +97,30 @@ def _price_book_payload(book: PriceBook) -> dict[str, Any]:
             for name, price in sorted(book.models.items())
         },
     }
+
+
+def _budget_status_payload(server: Any, timezone: str) -> dict[str, Any]:
+    budget = load_budget(server.services.settings_repo)
+    price_book = load_price_book(server.services.settings_repo)
+    now = int(time.time())
+    start, end = month_bounds(now, timezone)
+    rows = server.services.usage_repo.list_rows_in_range(
+        user_id=None,
+        agent_id=None,
+        start=start,
+        end=end,
+        source=None,
+        model=None,
+    )
+    payload = build_budget_status(
+        budget=budget,
+        price_book=price_book,
+        rows=rows,
+        now=now,
+        timezone=timezone,
+    )
+    payload["price_book_configured"] = price_book.configured
+    return payload
 
 
 def _resolve_user_scope(
@@ -384,6 +422,31 @@ async def put_usage_pricing(
     book = PriceBook(currency=body.currency.strip().upper(), models=models)
     save_price_book(server.services.settings_repo, book)
     return _price_book_payload(book)
+
+
+@router.get("/usage/budget", summary="Monthly cost budget and current usage")
+async def get_usage_budget(
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    _assert_admin(user)
+    return _budget_status_payload(server, _server_timezone(server))
+
+
+@router.put("/usage/budget", summary="Set or disable the monthly cost budget")
+async def put_usage_budget(
+    body: BudgetBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    _assert_admin(user)
+    budget = UsageBudget(
+        monthly_limit=max(0.0, float(body.monthly_limit)),
+        currency=body.currency.strip().upper(),
+        warn_percent=body.warn_percent,
+    )
+    save_budget(server.services.settings_repo, budget)
+    return _budget_status_payload(server, _server_timezone(server))
 
 
 @router.get("/usage/summary")

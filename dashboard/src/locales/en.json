@@ -3712,6 +3712,25 @@
       "saved": "Model pricing saved",
       "saveFailed": "Failed to save model pricing",
       "loadFailed": "Failed to load model pricing"
+    },
+    "budgetButton": "Monthly budget",
+    "budget": {
+      "title": "Monthly cost budget",
+      "desc": "Set an estimated spend ceiling for the calendar month. The Token usage page warns at the threshold and marks the budget exceeded at 100%.",
+      "monthlyLimit": "Monthly limit",
+      "currency": "Currency",
+      "warnPercent": "Warn at (%)",
+      "disabledHint": "0 disables the budget",
+      "boundary": "In-app notice only: it does not block model calls, deduct quotas, or send email/IM. Spend comes from the price book, so unpriced models make it lower than the real bill.",
+      "saved": "Budget saved",
+      "saveFailed": "Failed to save the budget",
+      "loadFailed": "Failed to load the budget",
+      "warning": "Estimated spend {{spent}} ({{percent}}% of budget), above the {{warn}}% warning line.",
+      "exceeded": "Estimated spend {{spent}} ({{percent}}% of budget); the monthly budget is exceeded.",
+      "mismatch": "Budget currency ({{budget}}) differs from the price book currency ({{spend}}), so usage cannot be computed.",
+      "noBook": "A budget is set, but there is no model price book yet.",
+      "coverage": "Price coverage is {{percent}}%; unpriced: {{models}}. The real cost may be higher.",
+      "configure": "Set budget"
     }
   },
   "sessions": {

@@ -3712,6 +3712,25 @@
       "saved": "模型价格已保存",
       "saveFailed": "保存模型价格失败",
       "loadFailed": "加载模型价格失败"
+    },
+    "budgetButton": "月度预算",
+    "budget": {
+      "title": "月度成本预算",
+      "desc": "设置一个自然月内的估算费用上限。达到预警比例时在 Token 统计页提示；达到 100% 时标记为超预算。",
+      "monthlyLimit": "每月预算",
+      "currency": "币种",
+      "warnPercent": "预警比例（%）",
+      "disabledHint": "填 0 表示关闭预算",
+      "boundary": "只做站内提示，不拦截模型调用、不扣减配额，也不发送邮件或 IM。费用来自价格簿估算，未定价模型会导致金额偏低。",
+      "saved": "预算已保存",
+      "saveFailed": "保存预算失败",
+      "loadFailed": "加载预算失败",
+      "warning": "本月估算费用 {{spent}}，已用预算 {{percent}}%，超过预警线 {{warn}}%。",
+      "exceeded": "本月估算费用 {{spent}}，已用预算 {{percent}}%，已超出月度预算。",
+      "mismatch": "预算币种（{{budget}}）与价格簿币种（{{spend}}）不一致，无法计算使用率。",
+      "noBook": "已设置预算，但还没有模型价格，无法估算本月费用。",
+      "coverage": "当前价格覆盖 {{percent}}%，未定价模型：{{models}}；实际费用可能更高。",
+      "configure": "设置预算"
     }
   },
   "sessions": {
