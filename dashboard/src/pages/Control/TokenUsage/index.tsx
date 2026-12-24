@@ -13,6 +13,7 @@ import { Alert, Button, DatePicker, Select, Spin } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import {
   Activity,
+  DollarSign,
   Download,
   Layers,
   LayoutGrid,
@@ -40,6 +41,7 @@ import type {
   UsageViewTab,
 } from "../../../api/types/usage";
 import { ContextView } from "./components/ContextView";
+import ModelPricingModal from "./components/ModelPricingModal";
 import { OverviewView } from "./components/OverviewView";
 import { RequestsView } from "./components/RequestsView";
 import { SessionsView } from "./components/SessionsView";
@@ -110,6 +112,8 @@ export default function TokenUsagePage() {
   const [loadingMain, setLoadingMain] = useState(true);
   const [loadingLedger, setLoadingLedger] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [pricingOpen, setPricingOpen] = useState(false);
+  const [reloadToken, setReloadToken] = useState(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Sequence counters prevent out-of-order stale responses
@@ -199,7 +203,7 @@ export default function TokenUsagePage() {
     };
 
     void run();
-  }, [activeTab, scope, splitBy, sessionSort, sessionSearch]);
+  }, [activeTab, scope, splitBy, sessionSort, sessionSearch, reloadToken]);
 
   // Fetch paginated ledger when on Requests tab
   useEffect(() => {
@@ -344,13 +348,23 @@ export default function TokenUsagePage() {
       fill
       bottomGap={0}
       actions={
-        <Button
-          icon={<Download size={15} />}
-          loading={exporting}
-          onClick={handleExport}
-        >
-          {t("tokenUsage.exportExcel")}
-        </Button>
+        <>
+          {isAdmin ? (
+            <Button
+              icon={<DollarSign size={15} />}
+              onClick={() => setPricingOpen(true)}
+            >
+              {t("tokenUsage.priceBook")}
+            </Button>
+          ) : null}
+          <Button
+            icon={<Download size={15} />}
+            loading={exporting}
+            onClick={handleExport}
+          >
+            {t("tokenUsage.exportExcel")}
+          </Button>
+        </>
       }
     >
       <div className={styles.studioRoot}>
@@ -529,6 +543,15 @@ export default function TokenUsagePage() {
             )}
           </Spin>
         </div>
+
+        {isAdmin ? (
+          <ModelPricingModal
+            open={pricingOpen}
+            models={overviewData?.filter_options.models ?? []}
+            onClose={() => setPricingOpen(false)}
+            onSaved={() => setReloadToken((value) => value + 1)}
+          />
+        ) : null}
 
         <div className={styles.studioDisclaimer}>
           {t("tokenUsage.studio.disclaimer")}

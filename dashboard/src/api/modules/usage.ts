@@ -4,6 +4,8 @@ import type {
   UsageExportResult,
   UsageLedgerResponse,
   UsageOverviewResponse,
+  UsagePriceBook,
+  UsagePriceEntry,
   UsageSessionSort,
   UsageSessionsResponse,
   UsageSourceFilter,
@@ -99,12 +101,25 @@ export const usageApi = {
       })}`,
     ),
 
+  getPricing: (): Promise<UsagePriceBook> =>
+    request<UsagePriceBook>("/usage/pricing"),
+
+  savePricing: (body: {
+    currency: string;
+    models: Record<string, UsagePriceEntry>;
+  }): Promise<UsagePriceBook> =>
+    request<UsagePriceBook>("/usage/pricing", {
+      method: "PUT",
+      body: JSON.stringify(body),
+    }),
+
   exportXlsx: async (scope: UsageQueryScope): Promise<UsageExportResult> => {
     const { blob, headers } = await requestBlobWithHeaders(
       `${basePath(scope.isAdmin)}/export.xlsx?${buildParams(scope)}`,
     );
     const truncated = headers.get("x-lingdawork-export-truncated") === "true";
-    const exportedRows = Number(headers.get("x-lingdawork-export-rows") || "0") || 0;
+    const exportedRows =
+      Number(headers.get("x-lingdawork-export-rows") || "0") || 0;
     const totalRows =
       Number(headers.get("x-lingdawork-export-total-rows") || "0") || 0;
     return { blob, truncated, exportedRows, totalRows };

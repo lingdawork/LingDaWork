@@ -33,6 +33,10 @@ export interface UsageTotals {
   avg_per_turn: number;
   cache_hit_percent: number;
   delta_percent: number | null;
+  estimated_cost: number | null;
+  cost_currency: string;
+  priced_percent: number;
+  unpriced_models: string[];
 }
 
 export interface UsageSourceCard {
@@ -56,6 +60,7 @@ export interface UsageTrendSeries {
   rows: number;
   cache_hit_percent: number;
   share_percent: number;
+  estimated_cost: number | null;
   values_tokens: number[];
   values_calls: number[];
   values_cache_read: number[];
@@ -70,6 +75,20 @@ export interface UsageTopModel {
   other_count: number;
   total_tokens: number;
   share_percent: number;
+  estimated_cost: number | null;
+}
+
+export interface UsagePriceEntry {
+  input: number;
+  output: number;
+  cache_read: number | null;
+  cache_write: number | null;
+}
+
+export interface UsagePriceBook {
+  currency: string;
+  configured: boolean;
+  models: Record<string, UsagePriceEntry>;
 }
 
 export interface UsageCalendarDay {

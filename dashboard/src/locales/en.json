@@ -3689,6 +3689,29 @@
           "compacted": "Compacted {{value}}×"
         }
       }
+    },
+    "estimatedCost": "Estimated cost",
+    "costCoverage": "Price coverage {{percent}}%",
+    "costUnpriced": "Unpriced: {{models}}",
+    "priceBook": "Model pricing",
+    "costTooltip": "Estimated from the admin price book, not an invoice.",
+    "pricing": {
+      "title": "Model price book",
+      "desc": "Enter the per-million-token price from your provider bill. Only priced models contribute to the estimate; unpriced models are reported, never guessed.",
+      "currency": "Currency",
+      "addModel": "Add model",
+      "empty": "No prices yet. Add a model to see estimated cost.",
+      "model": "Model",
+      "modelPlaceholder": "e.g. openai:gpt-4o-mini or anthropic:*",
+      "input": "Input / 1M",
+      "output": "Output / 1M",
+      "cacheRead": "Cache read / 1M",
+      "cacheWrite": "Cache write / 1M",
+      "unitHint": "Prices are per 1M tokens. Blank cache prices fall back to the input price; a trailing * matches a prefix, e.g. anthropic:*.",
+      "missingPrice": "Input and output prices are required for {{model}}",
+      "saved": "Model pricing saved",
+      "saveFailed": "Failed to save model pricing",
+      "loadFailed": "Failed to load model pricing"
     }
   },
   "sessions": {

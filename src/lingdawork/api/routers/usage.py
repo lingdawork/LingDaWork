@@ -22,6 +22,7 @@ from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from lingdawork.api.common.content_disposition import content_disposition
 from lingdawork.api.common.usage_xlsx import build_usage_xlsx
@@ -34,6 +35,12 @@ from lingdawork.infra.usage.analytics import (
     build_usage_overview,
     build_usage_sessions,
 )
+from lingdawork.infra.usage.pricing import (
+    ModelPrice,
+    PriceBook,
+    load_price_book,
+    save_price_book,
+)
 from lingdawork.infra.utils.locale import normalize_locale, resolve_request_locale
 
 router = APIRouter()
@@ -43,6 +50,39 @@ _XLSX_MEDIA = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 _DAY_WINDOW_RE = re.compile(r"^day:(\d{4}-\d{2}-\d{2})$")
 _MONTH_WINDOW_RE = re.compile(r"^month:(\d{4}-\d{2})$")
 _RANGE_WINDOW_RE = re.compile(r"^range:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$")
+
+
+class ModelPriceBody(BaseModel):
+    input: float = Field(ge=0, description="Price per 1M uncached input tokens.")
+    output: float = Field(ge=0, description="Price per 1M output tokens.")
+    cache_read: float | None = Field(default=None, ge=0)
+    cache_write: float | None = Field(default=None, ge=0)
+
+
+class PriceBookBody(BaseModel):
+    currency: str = Field(default="USD", min_length=1, max_length=8)
+    models: dict[str, ModelPriceBody] = Field(default_factory=dict)
+
+
+def _assert_admin(user: Any) -> None:
+    if not user.is_admin:
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "admin required")
+
+
+def _price_book_payload(book: PriceBook) -> dict[str, Any]:
+    return {
+        "currency": book.currency,
+        "configured": book.configured,
+        "models": {
+            name: {
+                "input": price.input,
+                "output": price.output,
+                "cache_read": price.cache_read,
+                "cache_write": price.cache_write,
+            }
+            for name, price in sorted(book.models.items())
+        },
+    }
 
 
 def _resolve_user_scope(
@@ -307,6 +347,42 @@ def _call_analytics(fn: Any, **kwargs: Any) -> dict[str, Any]:
         return cast("dict[str, Any]", fn(**kwargs))
     except ValueError as exc:
         raise LingDaWorkError(ErrorCode.INTERNAL_ERROR, str(exc), status=400) from exc
+
+
+@router.get("/usage/pricing", summary="Model price book used for cost estimates")
+async def get_usage_pricing(
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    _assert_admin(user)
+    return _price_book_payload(load_price_book(server.services.settings_repo))
+
+
+@router.put("/usage/pricing", summary="Replace the model price book")
+async def put_usage_pricing(
+    body: PriceBookBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    _assert_admin(user)
+    models: dict[str, ModelPrice] = {}
+    for name, price in body.models.items():
+        cleaned = name.strip()
+        if not cleaned:
+            raise LingDaWorkError(ErrorCode.APP_CONFIG_INVALID, "model name is required")
+        if len(cleaned) > 200:
+            raise LingDaWorkError(ErrorCode.APP_CONFIG_INVALID, "model name is too long")
+        models[cleaned] = ModelPrice(
+            input=price.input,
+            output=price.output,
+            cache_read=price.cache_read,
+            cache_write=price.cache_write,
+        ).normalized()
+    if len(models) > 200:
+        raise LingDaWorkError(ErrorCode.APP_CONFIG_INVALID, "at most 200 model prices")
+    book = PriceBook(currency=body.currency.strip().upper(), models=models)
+    save_price_book(server.services.settings_repo, book)
+    return _price_book_payload(book)
 
 
 @router.get("/usage/summary")

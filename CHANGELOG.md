@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Added
+- 模型价格簿与费用估算：管理员在 Token 统计页按每百万 token 配置模型单价，用量总览、趋势与 Top 模型展示估算费用、价格覆盖率与未定价模型；新增 `GET/PUT /api/usage/pricing`。仅估算，不含预算拦截。
+- 知识库检索调试台与检索评测集：只读预览向量/图谱/重排结果，保存期望段落为评测用例，批量计算 hit@k、MRR 与平均耗时。
+
 ### 新增
 - 知识库新增**检索评测集**：在检索测试中勾选正确段落即可保存“问题 → 期望段落”用例，批量运行同一检索链路输出命中率、MRR、命中数与平均耗时，并展示未命中用例的 Top 3；支持知识库级共享、写权限管理和每库 200 条上限。新增 `eval-cases` 与 `eval-runs` 接口及 `032_knowledge_eval_cases` 迁移。
 - 知识库新增**检索调试台**：在文档工具栏打开“检索测试”，用与聊天完全相同的 embedding、向量检索、图谱扩展和重排链路做只读预演，返回每条段落的向量分、重排分、来源（向量/图谱）与总耗时，用于排查“召回不到/召回错了”。新增 `POST /api/knowledge-bases/{kb_id}/retrieval-preview`，说明见 [docs/knowledge-retrieval.md](docs/knowledge-retrieval.md)。

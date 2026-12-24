@@ -15,6 +15,18 @@ import { SourceScopeStrip } from "./SourceScopeStrip";
 import { TokenAnatomyBar } from "./TokenAnatomyBar";
 import styles from "../index.module.less";
 
+function formatMoney(value: number, currency: string, locale: string): string {
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: currency || "USD",
+      maximumFractionDigits: Math.abs(value) < 0.01 ? 6 : 2,
+    }).format(value);
+  } catch {
+    return `${currency} ${value.toFixed(4)}`;
+  }
+}
+
 interface OverviewViewProps {
   data: UsageOverviewResponse;
   activeSource: UsageSourceFilter;
@@ -106,6 +118,40 @@ export function OverviewView({
         ))}
       </div>
 
+      {totals.estimated_cost != null ? (
+        <div
+          style={{
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "baseline",
+            gap: 12,
+            padding: "10px 16px",
+            borderRadius: 10,
+            background: "rgba(0,0,0,0.03)",
+          }}
+          title={t("tokenUsage.costTooltip")}
+        >
+          <span style={{ fontSize: 12, opacity: 0.65 }}>
+            {t("tokenUsage.estimatedCost")}
+          </span>
+          <strong style={{ fontSize: 20 }}>
+            {formatMoney(totals.estimated_cost, totals.cost_currency, locale)}
+          </strong>
+          <span style={{ fontSize: 12, opacity: 0.65 }}>
+            {t("tokenUsage.costCoverage", {
+              percent: totals.priced_percent.toFixed(1),
+            })}
+          </span>
+          {totals.unpriced_models.length > 0 ? (
+            <span style={{ fontSize: 12, color: "#d46b08" }}>
+              {t("tokenUsage.costUnpriced", {
+                models: totals.unpriced_models.join(", "),
+              })}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
+
       {/* 5-segment interactive Token Anatomy Bar */}
       <TokenAnatomyBar totals={totals} locale={locale} isDark={isDark} />
 
@@ -166,6 +212,15 @@ export function OverviewView({
                         <span className={styles.rankPct}>
                           {m.share_percent.toFixed(1)}%
                         </span>
+                        {m.estimated_cost != null ? (
+                          <span className={styles.rankPct}>
+                            {formatMoney(
+                              m.estimated_cost,
+                              totals.cost_currency,
+                              locale,
+                            )}
+                          </span>
+                        ) : null}
                       </span>
                     </div>
                     <div className={styles.rankBarTrack}>

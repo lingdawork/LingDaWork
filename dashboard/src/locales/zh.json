@@ -3689,6 +3689,29 @@
           "compacted": "已触发 {{value}} 次压缩"
         }
       }
+    },
+    "estimatedCost": "估算费用",
+    "costCoverage": "价格覆盖 {{percent}}%",
+    "costUnpriced": "未配置价格：{{models}}",
+    "priceBook": "模型价格",
+    "costTooltip": "按管理员配置的单价估算，不代表账单金额。",
+    "pricing": {
+      "title": "模型价格簿",
+      "desc": "管理员按供应商账单填写每百万 token 单价。只有配置了价格的模型才计入费用；未配置的模型会显示为未计价，不做猜测。",
+      "currency": "币种",
+      "addModel": "添加模型",
+      "empty": "还没有价格。添加模型后才能看到估算费用。",
+      "model": "模型",
+      "modelPlaceholder": "例如 openai:gpt-4o-mini 或 anthropic:*",
+      "input": "输入 / 1M",
+      "output": "输出 / 1M",
+      "cacheRead": "缓存读 / 1M",
+      "cacheWrite": "缓存写 / 1M",
+      "unitHint": "单价口径：每 100 万 token。缓存读/写留空时按输入单价计算；支持用 * 结尾做前缀匹配，例如 anthropic:*。",
+      "missingPrice": "{{model}} 的输入和输出单价不能为空",
+      "saved": "模型价格已保存",
+      "saveFailed": "保存模型价格失败",
+      "loadFailed": "加载模型价格失败"
     }
   },
   "sessions": {

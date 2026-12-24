@@ -614,7 +614,9 @@ async def test_window_presets_today_yesterday_rolling(env: Any) -> None:
 
 
 def test_extract_usage_from_chunk_direct() -> None:
-    from lingdawork.api.routers.chat.turn import extract_usage_from_chunk as _extract_usage_from_chunk
+    from lingdawork.api.routers.chat.turn import (
+        extract_usage_from_chunk as _extract_usage_from_chunk,
+    )
 
     chunk = {"usage": {"input_tokens": 7, "output_tokens": 3}}
     usage = _extract_usage_from_chunk(chunk)
@@ -626,7 +628,9 @@ def test_extract_usage_from_chunk_direct() -> None:
 
 
 def test_extract_usage_from_state_snapshot_dict_message() -> None:
-    from lingdawork.api.routers.chat.turn import extract_usage_from_chunk as _extract_usage_from_chunk
+    from lingdawork.api.routers.chat.turn import (
+        extract_usage_from_chunk as _extract_usage_from_chunk,
+    )
 
     chunk = {
         "type": "state_snapshot",
@@ -747,7 +751,9 @@ def test_usage_tracker_explicit_events_supersede_legacy_snapshots() -> None:
 
 
 def test_extract_usage_from_state_snapshot_sums_turn_calls() -> None:
-    from lingdawork.api.routers.chat.turn import extract_usage_from_chunk as _extract_usage_from_chunk
+    from lingdawork.api.routers.chat.turn import (
+        extract_usage_from_chunk as _extract_usage_from_chunk,
+    )
 
     chunk = {
         "type": "state_snapshot",
@@ -774,7 +780,9 @@ def test_extract_usage_from_state_snapshot_sums_turn_calls() -> None:
 
 
 def test_extract_usage_returns_none_when_absent() -> None:
-    from lingdawork.api.routers.chat.turn import extract_usage_from_chunk as _extract_usage_from_chunk
+    from lingdawork.api.routers.chat.turn import (
+        extract_usage_from_chunk as _extract_usage_from_chunk,
+    )
 
     assert _extract_usage_from_chunk({"type": "token", "content": "hi"}) is None
     assert _extract_usage_from_chunk({"type": "state_snapshot", "data": {}}) is None
@@ -832,3 +840,57 @@ async def test_usage_analytics_endpoints(env: Any) -> None:
     ):
         r_admin = await c.get(path, headers=admin_auth)
         assert r_admin.status_code == 200, (path, r_admin.text)
+
+
+async def test_price_book_requires_admin_and_overview_reports_cost(env: Any) -> None:
+    _client, srv, admin_auth, alice_auth, ctx = env
+    client = _client
+
+    denied = await client.get("/api/usage/pricing", headers=alice_auth)
+    assert denied.status_code == 403, denied.text
+
+    empty = await client.get("/api/usage/pricing", headers=admin_auth)
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["configured"] is False
+
+    saved = await client.put(
+        "/api/usage/pricing",
+        headers=admin_auth,
+        json={
+            "currency": "usd",
+            "models": {
+                "openai:gpt-4o-mini": {
+                    "input": 2,
+                    "output": 10,
+                    "cache_read": 0.5,
+                }
+            },
+        },
+    )
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["currency"] == "USD"
+    assert saved.json()["configured"] is True
+
+    srv.services.usage_repo.record(
+        agent_id="agt1",
+        user_id=ctx["alice_id"],
+        thread_id="t-cost",
+        model="openai:gpt-4o-mini",
+        input_tokens=100,
+        uncached_input_tokens=30,
+        cache_read_tokens=70,
+        output_tokens=50,
+    )
+
+    overview = await client.get(
+        f"/api/usage/overview?window=last_30d&agent_id=agt1&as_user={ctx['alice_id']}",
+        headers=admin_auth,
+    )
+    assert overview.status_code == 200, overview.text
+    totals = overview.json()["totals"]
+    assert totals["estimated_cost"] == 0.000595
+    assert totals["cost_currency"] == "USD"
+    assert totals["priced_percent"] == 100.0
+    top = overview.json()["top_models"][0]
+    assert top["key"] == "openai:gpt-4o-mini"
+    assert top["estimated_cost"] == 0.000595

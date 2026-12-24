@@ -20,6 +20,7 @@ from lingdawork.infra.db.repos.usage import (
     UsageRow,
     resolve_usage_window,
 )
+from lingdawork.infra.usage.pricing import load_price_book, price_rows
 
 _DEFAULT_CONTEXT_WINDOW = 128_000
 _CALENDAR_DAYS = 364
@@ -310,6 +311,12 @@ def build_usage_overview(
         rows = window_all_source_rows
 
     totals = _rows_totals(rows, source_filtered=bool(norm_source))
+    price_book = load_price_book(getattr(server.services, "settings_repo", None))
+    cost = price_rows(rows, price_book)
+    totals["estimated_cost"] = cost["estimated_cost"]
+    totals["cost_currency"] = cost["currency"]
+    totals["priced_percent"] = cost["priced_percent"]
+    totals["unpriced_models"] = cost["unpriced_models"]
 
     # Period-over-period delta when window has a bounded span <= 90 days.
     delta_percent: float | None = None
@@ -447,6 +454,7 @@ def build_usage_overview(
             "values_calls": v_calls,
             "values_cache_read": v_cache,
             "values_reasoning": v_reason,
+            "estimated_cost": price_rows(items, price_book)["estimated_cost"],
         }
 
     series: list[dict[str, Any]] = []
@@ -490,6 +498,7 @@ def build_usage_overview(
                     "other_count": 0,
                     "total_tokens": tok,
                     "share_percent": _pct(tok, totals["total_tokens"]),
+                    "estimated_cost": price_rows(items, price_book)["estimated_cost"],
                 }
             )
     else:
@@ -505,6 +514,7 @@ def build_usage_overview(
                     "other_count": 0,
                     "total_tokens": tok,
                     "share_percent": _pct(tok, totals["total_tokens"]),
+                    "estimated_cost": price_rows(items, price_book)["estimated_cost"],
                 }
             )
         tail = ordered_models[_TOP_SERIES_LIMIT:]
@@ -518,6 +528,9 @@ def build_usage_overview(
                 "other_count": len(tail),
                 "total_tokens": tail_tok,
                 "share_percent": _pct(tail_tok, totals["total_tokens"]),
+                "estimated_cost": price_rows([r for _k, items in tail for r in items], price_book)[
+                    "estimated_cost"
+                ],
             }
         )
 
