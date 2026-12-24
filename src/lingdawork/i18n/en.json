@@ -154,7 +154,7 @@
       "native_allow_session": "Allow tool",
       "native_allow_all": "Allow all",
       "native_reject": "Reject",
-        "native_number_hint": "Reply with 1, 2, 3, or 4 directly.",
+      "native_number_hint": "Reply with 1, 2, 3, or 4 directly.",
       "native_settled_approve": "Approved",
       "native_settled_allow_session": "This tool",
       "native_settled_allow_all": "Allow all",
@@ -1037,7 +1037,8 @@
     "row_total": "Total",
     "axis_tokens": "Tokens",
     "filename_prefix": "token-usage",
-    "truncated_notice": "Note: exported only the latest {exported} detail rows out of {total} matching rows."
+    "truncated_notice": "Note: exported only the latest {exported} detail rows out of {total} matching rows.",
+    "col_estimated_cost": "Estimated cost"
   },
   "voice": {
     "probe": {

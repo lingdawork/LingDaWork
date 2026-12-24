@@ -327,6 +327,7 @@ def _export_response(
         timezone=timezone,
         locale=locale,
         total_detail_rows=total_rows,
+        price_book=load_price_book(server.services.settings_repo),
     )
     filename = _export_filename(window, locale=locale)
     headers = {

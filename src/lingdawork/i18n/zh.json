@@ -154,7 +154,7 @@
       "native_allow_session": "本会话允许",
       "native_allow_all": "放通所有",
       "native_reject": "拒绝",
-        "native_number_hint": "请直接回复 1、2、3 或 4",
+      "native_number_hint": "请直接回复 1、2、3 或 4",
       "native_settled_approve": "已批准",
       "native_settled_allow_session": "已本会话允许",
       "native_settled_allow_all": "已放通所有",
@@ -1037,7 +1037,8 @@
     "row_total": "合计",
     "axis_tokens": "Token 数",
     "filename_prefix": "Token用量",
-    "truncated_notice": "提示：仅导出最新 {exported} 条明细记录（当前筛选范围内共 {total} 条）。"
+    "truncated_notice": "提示：仅导出最新 {exported} 条明细记录（当前筛选范围内共 {total} 条）。",
+    "col_estimated_cost": "估算费用"
   },
   "voice": {
     "probe": {

@@ -70,3 +70,50 @@ def test_price_rows_without_a_price_book_returns_none() -> None:
     rows = [_row("anything", uncached=10, cache_read=0, cache_write=0, output=1)]
 
     assert price_rows(rows, PriceBook())["estimated_cost"] is None
+
+
+def test_xlsx_detail_includes_estimated_cost_column() -> None:
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from lingdawork.api.common.usage_xlsx import build_usage_xlsx
+    from lingdawork.infra.db.repos.usage import UsageRow
+
+    row = UsageRow(
+        id=1,
+        ts=1_700_000_000,
+        agent_id="agt1",
+        user_id=1,
+        thread_id="t1",
+        model="openai:gpt-4o-mini",
+        input_tokens=100,
+        uncached_input_tokens=30,
+        cache_read_tokens=70,
+        cache_write_tokens=0,
+        output_tokens=50,
+        reasoning_tokens=0,
+        total_tokens=150,
+        model_calls=1,
+        source="chat",
+    )
+    book = PriceBook(
+        currency="USD",
+        models={"openai:gpt-4o-mini": ModelPrice(2.0, 10.0, 0.5, None)},
+    )
+
+    payload = build_usage_xlsx(
+        rows=[row],
+        by_day=[],
+        by_agent=[],
+        by_model=[],
+        agent_names={"agt1": "Ops"},
+        usernames={1: "alice"},
+        timezone="UTC",
+        locale="en",
+        price_book=book,
+    )
+    detail = load_workbook(BytesIO(payload)).worksheets[0]
+
+    assert detail.cell(1, 17).value == "Estimated cost (USD)"
+    assert detail.cell(2, 17).value == 0.000595

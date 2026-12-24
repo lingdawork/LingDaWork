@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from lingdawork.i18n import tr
 from lingdawork.infra.db.repos.usage import UsageRow
+from lingdawork.infra.usage.pricing import PriceBook, price_rows
 from lingdawork.infra.utils.locale import Locale, normalize_locale
 
 # Match Token Usage dashboard IO colors.
@@ -337,6 +338,7 @@ def build_usage_xlsx(
     timezone: str,
     locale: str,
     total_detail_rows: int | None = None,
+    price_book: PriceBook | None = None,
 ) -> bytes:
     """Build a multi-sheet workbook: detail + by-day/agent/model with charts."""
     from openpyxl import Workbook
@@ -366,6 +368,8 @@ def build_usage_xlsx(
         _label(loc, "col_model_calls"),
         _label(loc, "col_source"),
     ]
+    if price_book is not None and price_book.configured:
+        detail_headers.append(f"{_label(loc, 'col_estimated_cost')} ({price_book.currency})")
     detail.append(detail_headers)
     detail_int_cols = {8, 9, 10, 11, 12, 13, 14, 15}
     for row in rows:
@@ -389,6 +393,10 @@ def build_usage_xlsx(
                 row.source,
             ]
         )
+        if price_book is not None and price_book.configured:
+            detail.cell(detail.max_row, len(detail_headers)).value = price_rows([row], price_book)[
+                "estimated_cost"
+            ]
     ncols = len(detail_headers)
     _style_header_row(detail, ncols)
     if rows:
@@ -403,7 +411,7 @@ def build_usage_xlsx(
             detail,
             locale=loc,
             label_col=1,
-            sum_cols=[8, 9, 10, 11, 12, 13, 14, 15],
+            sum_cols=[8, 9, 10, 11, 12, 13, 14, 15] + ([17] if len(detail_headers) >= 17 else []),
             data_start=2,
             data_end=1 + len(rows),
             ncols=ncols,
