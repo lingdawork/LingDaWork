@@ -304,7 +304,19 @@
 }
 
 .bubbleExpert {
-  border-color: var(--fn-accent);
+  /* Keep the expert's card calm: a hairline plus a thin accent edge marks it as
+     the expert rather than a heavy outline around a long answer. */
+  border-color: var(--fn-border);
+  box-shadow: inset 2px 0 0 var(--fn-accent);
+  /* An expert answer is Markdown: let blocks flow instead of keeping the
+     plain-text newlines the bubble reserves for people's messages. */
+  white-space: normal;
+}
+
+/* The expert often answers at length; give the rendered prose more room than a
+   one-line human reply while still staying inside the wall. */
+.msgRowExpert {
+  max-width: 860px;
 }
 
 .msgFoot {

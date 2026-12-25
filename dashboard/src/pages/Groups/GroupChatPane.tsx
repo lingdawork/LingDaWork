@@ -12,6 +12,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import Markdown from "../../components/Markdown/LazyMarkdown";
 import {
   groupsApi,
   type GroupCandidate,
@@ -261,7 +262,11 @@ export default function GroupChatPane({
             return (
               <div
                 key={`${msg.seq}-${msg.message_id ?? ""}`}
-                className={cx(styles.msgRow, mine && styles.msgRowMine)}
+                className={cx(
+                  styles.msgRow,
+                  mine && styles.msgRowMine,
+                  isExpert && styles.msgRowExpert,
+                )}
               >
                 <span className={styles.msgAvatar} style={{ background: color }}>
                   {initials}
@@ -284,7 +289,13 @@ export default function GroupChatPane({
                       isExpert && styles.bubbleExpert,
                     )}
                   >
-                    {msg.text}
+                    {/* The expert answers in Markdown, the same way its replies
+                        render in a normal conversation; people type plain text. */}
+                    {isExpert ? (
+                      <Markdown content={msg.text} />
+                    ) : (
+                      msg.text
+                    )}
                   </div>
                   {msg.addressed_expert && (
                     <div className={styles.msgFoot}>
