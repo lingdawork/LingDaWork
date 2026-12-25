@@ -292,6 +292,11 @@ write_green_overrides() {
         # wheels are macosx_14. 4.11.0.86 still has macosx_13_0_x86_64 and
         # accepts numpy>=1.26 on Python 3.12.
         echo "opencv-python==4.11.0.86"
+        # cbor2 6.x (Rust/maturin) publishes macosx_11_0_arm64 only — there is no
+        # Intel macOS wheel, so 6.1.5 falls back to an sdist that needs rustc.
+        # webauthn depends on cbor2 only for loads/dumps, which 5.7.1 (C
+        # extension, cp312 x86_64 wheel) still provides.
+        echo "cbor2==5.7.1"
       } > "$out"
       echo "$out"
       ;;
