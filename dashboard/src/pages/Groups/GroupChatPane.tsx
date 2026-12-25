@@ -169,7 +169,7 @@ export default function GroupChatPane({
       setRenameOpen(false);
       onRefreshList?.();
     } catch (err) {
-      message.error(apiErrorMessage(err));
+      message.error(apiErrorMessage(err, t("chat.groupSaveFailed", "保存失败，稍后再试"), t));
     } finally {
       setSavingHead(false);
     }
@@ -183,7 +183,7 @@ export default function GroupChatPane({
       setDissolveOpen(false);
       navigate("/chat", { state: { chatNavScope: "groups" } });
     } catch (err) {
-      message.error(apiErrorMessage(err));
+      message.error(apiErrorMessage(err, t("chat.groupSaveFailed", "保存失败，稍后再试"), t));
     } finally {
       setSavingHead(false);
     }
@@ -462,7 +462,7 @@ export function GroupInfoPanel({
       setInviteOpen(false);
       onChanged?.();
     } catch (err) {
-      message.error(apiErrorMessage(err));
+      message.error(apiErrorMessage(err, t("chat.groupMemberUpdateFailed", "成员调整失败，稍后再试"), t));
     } finally {
       setSavingPeople(false);
     }
@@ -474,7 +474,7 @@ export function GroupInfoPanel({
       await groupsApi.removeMember(group.group_id, userId);
       onChanged?.();
     } catch (err) {
-      message.error(apiErrorMessage(err));
+      message.error(apiErrorMessage(err, t("chat.groupMemberUpdateFailed", "成员调整失败，稍后再试"), t));
     } finally {
       setRemovingId(null);
     }
