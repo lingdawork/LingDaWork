@@ -52,6 +52,8 @@ export interface GroupMessage {
   attachments?: GroupAttachment[];
   /** The line this one answers, if the sender quoted one. */
   reply_to?: GroupQuote | null;
+  /** The line addresses everyone in the room. */
+  mention_all?: boolean;
   /** Sender took the line back; text and files are withheld. */
   revoked?: boolean;
   /** Sender rewrote it after sending; `text` is already the new wording. */

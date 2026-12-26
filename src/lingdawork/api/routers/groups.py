@@ -184,6 +184,13 @@ def _group_payload(
     }
 
 
+EVERYONE_TOKENS = ("@所有人", "@全体成员", "@全体", "@all", "@All")
+
+
+def _mentions_everyone(text: str) -> bool:
+    return any(token in text for token in EVERYONE_TOKENS)
+
+
 def _resolve_mentions(
     text: str,
     members: list[ChatGroupMemberRow],
@@ -230,8 +237,14 @@ def _mention_unread(
     for row in rows:
         if row.seq <= last_read_seq:
             continue
-        ids = _message_meta(row.message_json).get("mentioned_user_ids")
+        meta = _message_meta(row.message_json)
+        ids = meta.get("mentioned_user_ids")
         if isinstance(ids, list) and viewer_id in ids:
+            count += 1
+            continue
+        if meta.get("mention_all") and int(meta.get("speaker_user_id") or 0) != int(
+            viewer_id
+        ):
             count += 1
     return count
 
@@ -570,6 +583,7 @@ def _serialize_message(
         sender_name = str(meta.get("speaker_name") or "")
     raw_mentions = meta.get("mentioned_user_ids")
     mentioned = [int(v) for v in raw_mentions if isinstance(v, int)] if isinstance(raw_mentions, list) else []
+    mention_all = bool(meta.get("mention_all"))
     revoked = bool(meta.get("revoked"))
     edited_text = meta.get("edited_text")
     text = "" if revoked else str(edited_text or _message_text(row.message_json))
@@ -585,7 +599,9 @@ def _serialize_message(
         "is_me": sender_uid is not None and sender_uid == viewer_id,
         "addressed_expert": bool(meta.get("address_expert")),
         "mentioned_user_ids": mentioned,
-        "mentions_me": viewer_id in mentioned,
+        "mention_all": mention_all,
+        "mentions_me": viewer_id in mentioned
+        or (mention_all and sender_uid is not None and sender_uid != viewer_id),
         "attachments": _attachments(meta),
         "reply_to": meta.get("reply_to") if isinstance(meta.get("reply_to"), dict) else None,
         "created_at": row.created_at,
@@ -778,6 +794,7 @@ async def send_message(
         raise LingDaWorkError(ErrorCode.FORBIDDEN, "empty message")
     room_members = _groups(server).members(group_id)
     mentioned = _resolve_mentions(text, room_members, user.id)
+    everyone = _mentions_everyone(text)
     quoted = _quoted_line(server, group, body.reply_to_seq)
     payload = {
         "type": "human",
@@ -788,6 +805,7 @@ async def send_message(
                 "speaker_name": _user_label(user),
                 "address_expert": bool(body.address_expert),
                 "mentioned_user_ids": mentioned,
+                "mention_all": everyone,
                 "attachments": files,
                 "reply_to": quoted,
             },
@@ -848,6 +866,7 @@ async def send_message(
         "is_me": True,
         "addressed_expert": bool(body.address_expert),
         "mentioned_user_ids": mentioned,
+        "mention_all": everyone,
         "mentions_me": False,
         "attachments": files,
         "reply_to": quoted,

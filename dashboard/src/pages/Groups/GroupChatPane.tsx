@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import cx from "classnames";
 import { Dropdown, Input, Modal, Popconfirm, Select } from "antd";
 import {
+  AtSign,
   Bell,
   BellOff,
   Bot,
@@ -589,6 +590,12 @@ export default function GroupChatPane({
                         {t("chat.groupExpertBadge", "专家")}
                       </span>
                     )}
+                    {msg.mention_all && !msg.revoked && (
+                      <span className={styles.everyoneTag}>
+                        <AtSign size={10} strokeWidth={2} />
+                        {t("chat.groupEveryone", "所有人")}
+                      </span>
+                    )}
                     <span>{timeLabel(msg.created_at)}</span>
                   </div>
                   <div
@@ -826,6 +833,20 @@ export default function GroupChatPane({
               {uploading
                 ? t("chat.groupUploading", "上传中…")
                 : t("chat.groupAttach", "附件")}
+            </button>
+            <button
+              type="button"
+              className={styles.expertToggle}
+              onClick={() =>
+                setDraft((prev) =>
+                  prev.includes("@所有人")
+                    ? prev
+                    : `${prev}${prev && !prev.endsWith(" ") ? " " : ""}@所有人 `,
+                )
+              }
+            >
+              <AtSign size={12} strokeWidth={2} />
+              {t("chat.groupAtEveryone", "@所有人")}
             </button>
             <button
               type="button"
