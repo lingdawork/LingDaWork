@@ -4,6 +4,8 @@ import { useNavigate } from "react-router-dom";
 import cx from "classnames";
 import { Dropdown, Input, Modal, Popconfirm, Select } from "antd";
 import {
+  Bell,
+  BellOff,
   Bot,
   CheckCheck,
   FileText,
@@ -32,6 +34,14 @@ import { groupColor, groupInitials } from "./GroupList";
 import styles from "./index.module.less";
 
 const POLL_MS = 6000;
+const NOTIFY_KEY = "ldw_group_notify";
+
+/** The desktop shell raises OS notifications directly, with no prompt to answer. */
+function inDesktopShell(): boolean {
+  return (
+    typeof navigator !== "undefined" && navigator.userAgent.includes("Electron")
+  );
+}
 
 function timeLabel(ts: number): string {
   const d = new Date(ts * 1000);
@@ -63,6 +73,16 @@ export default function GroupChatPane({
   const [searchHits, setSearchHits] = useState<GroupMessage[]>([]);
   const [searching, setSearching] = useState(false);
   const [jumpSeq, setJumpSeq] = useState(0);
+  const [notifyOn, setNotifyOn] = useState(
+    () => window.localStorage.getItem(NOTIFY_KEY) === "1",
+  );
+  const seenSeq = useRef(0);
+  // Polling reads it inside a long-lived callback, so it must not be a closure
+  // value that goes stale after the first render.
+  const notifyRef = useRef(notifyOn);
+  useEffect(() => {
+    notifyRef.current = notifyOn;
+  }, [notifyOn]);
   const [pendingFiles, setPendingFiles] = useState<GroupAttachment[]>([]);
   const [uploading, setUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -75,6 +95,17 @@ export default function GroupChatPane({
       if (showSpinner) setLoading(true);
       try {
         const page = await groupsApi.messages(group.group_id, 80);
+        const latest = page.items.length
+          ? page.items[page.items.length - 1].seq
+          : 0;
+        if (seenSeq.current > 0) {
+          notifyIncoming(
+            page.items.filter(
+              (m) => m.seq > seenSeq.current && m.role === "user" && !m.is_me,
+            ),
+          );
+        }
+        seenSeq.current = Math.max(seenSeq.current, latest);
         setMessages(page.items);
         if (pendingSeq.current) {
           const answered = page.items.some(
@@ -95,6 +126,7 @@ export default function GroupChatPane({
   );
 
   useEffect(() => {
+    seenSeq.current = 0;
     void load(true);
     void groupsApi.markRead(group.group_id).catch(() => undefined);
   }, [group.group_id, load]);
@@ -156,6 +188,45 @@ export default function GroupChatPane({
     const el = document.getElementById(`ldw-group-seq-${jumpSeq}`);
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [jumpSeq, messages]);
+
+  const notifyIncoming = (rows: GroupMessage[]) => {
+    if (!notifyRef.current) return;
+    if (typeof Notification === "undefined") return;
+    if (!inDesktopShell() && Notification.permission !== "granted") return;
+    // Already looking at the newest line: a popup would only repeat the screen.
+    if (!document.hidden && stickToBottom.current) return;
+    const last = rows[rows.length - 1];
+    const who = last.sender_name || t("chat.groupSomeone", "有人");
+    const body =
+      rows.length > 1
+        ? t("chat.groupNotifyMany", "{{name}} 等 {{count}} 条新消息", {
+            name: who,
+            count: rows.length,
+          })
+        : t("chat.groupNotifyOne", "{{name}}：{{text}}", {
+            name: who,
+            text: (last.text || t("chat.groupNotifyFile", "发来附件")).slice(0, 60),
+          });
+    const note = new Notification(group.name, { body, tag: group.group_id });
+    note.onclick = () => {
+      window.focus();
+      note.close();
+    };
+  };
+
+  const toggleNotify = async () => {
+    if (typeof Notification === "undefined") return;
+    if (inDesktopShell() || Notification.permission === "granted") {
+      const next = !notifyOn;
+      setNotifyOn(next);
+      window.localStorage.setItem(NOTIFY_KEY, next ? "1" : "0");
+      return;
+    }
+    const permission = await Notification.requestPermission();
+    const next = permission === "granted";
+    setNotifyOn(next);
+    window.localStorage.setItem(NOTIFY_KEY, next ? "1" : "0");
+  };
 
   const attachFiles = async (picked: FileList | null) => {
     if (!picked || picked.length === 0) return;
@@ -327,6 +398,18 @@ export default function GroupChatPane({
           onClick={() => setSearchOpen((v) => !v)}
         >
           <Search size={15} strokeWidth={2} />
+        </button>
+        <button
+          type="button"
+          className={cx(styles.headAction, notifyOn && styles.headActionOn)}
+          aria-label={
+            notifyOn
+              ? t("chat.groupNotifyOn", "关闭新消息提醒")
+              : t("chat.groupNotifyOff", "开启新消息提醒")
+          }
+          onClick={() => void toggleNotify()}
+        >
+          {notifyOn ? <Bell size={15} strokeWidth={2} /> : <BellOff size={15} strokeWidth={2} />}
         </button>
         {group.is_owner && (
           <Dropdown

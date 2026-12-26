@@ -18,6 +18,8 @@ import styles from "./index.module.less";
  * 沟通 scope page. Mirrors the two-column chat shell: rooms on the left,
  * the room wall on the right, room card on the far right.
  */
+const LIST_POLL_MS = 15000;
+
 export default function GroupsPage() {
   const { groupId } = useParams<{ groupId: string }>();
   const navigate = useNavigate();
@@ -41,6 +43,14 @@ export default function GroupsPage() {
 
   useEffect(() => {
     void refresh(true);
+  }, [refresh]);
+
+  // Unread badges are only honest if the list keeps checking the server.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      void refresh(false);
+    }, LIST_POLL_MS);
+    return () => window.clearInterval(timer);
   }, [refresh]);
 
   // Entering the scope without a room opens the first room, like experts do.
