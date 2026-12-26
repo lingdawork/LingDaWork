@@ -710,3 +710,79 @@
   outline-offset: 4px;
   border-radius: 10px;
 }
+
+.pendingFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 0 8px;
+}
+
+.pendingFile {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 220px;
+  padding: 3px 6px 3px 8px;
+  border: 1px solid var(--fn-border);
+  border-radius: 6px;
+  background: var(--fn-bg-subtle, rgba(0, 0, 0, 0.02));
+  font-size: 12px;
+  color: var(--fn-text-secondary);
+}
+
+.pendingName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pendingRemove {
+  border: none;
+  background: transparent;
+  padding: 0 2px;
+  font-size: 13px;
+  line-height: 1;
+  color: var(--fn-text-tertiary);
+  cursor: pointer;
+}
+
+.pendingRemove:hover {
+  color: var(--fn-danger, #d4380d);
+}
+
+.msgFiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.msgFile {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 240px;
+  padding: 3px 8px;
+  border: 1px solid var(--fn-border);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--fn-text-secondary);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.msgFile:hover {
+  border-color: var(--fn-accent);
+  color: var(--fn-accent);
+}
+
+.msgImage {
+  display: block;
+  max-width: 260px;
+  max-height: 200px;
+  border-radius: 6px;
+  object-fit: cover;
+}

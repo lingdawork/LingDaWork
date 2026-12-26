@@ -66,11 +66,15 @@ class MemberAddBody(BaseModel):
 
 
 class MessageBody(BaseModel):
-    text: str = Field(min_length=1, max_length=8000)
+    text: str = Field(default="", max_length=8000)
     client_message_id: str | None = Field(default=None, max_length=128)
     address_expert: bool = Field(
         default=False,
         description="Mark the message as addressed to the room expert",
+    )
+    attachments: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Files already uploaded to the room expert's workspace",
     )
 
 
@@ -424,6 +428,29 @@ def _room_queue(group_id: str) -> _RoomExpertQueue:
     return queue
 
 
+def _attachments(meta: dict[str, Any]) -> list[dict[str, Any]]:
+    """Files carried by a room line, trimmed to what the wall needs to render."""
+    raw = meta.get("attachments")
+    if not isinstance(raw, list):
+        return []
+    out: list[dict[str, Any]] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        url = str(item.get("access_url") or item.get("url") or "")
+        if not url:
+            continue
+        out.append(
+            {
+                "filename": str(item.get("filename") or "附件"),
+                "media_type": str(item.get("media_type") or ""),
+                "url": url,
+                "path": str(item.get("path") or ""),
+            }
+        )
+    return out
+
+
 def _serialize_message(
     row: Any,
     *,
@@ -457,6 +484,7 @@ def _serialize_message(
         "addressed_expert": bool(meta.get("address_expert")),
         "mentioned_user_ids": mentioned,
         "mentions_me": viewer_id in mentioned,
+        "attachments": _attachments(meta),
         "created_at": row.created_at,
     }
 
@@ -646,7 +674,8 @@ async def send_message(
     if not group.thread_id:
         raise LingDaWorkError(ErrorCode.NOT_FOUND, "group has no conversation thread")
     text = body.text.strip()
-    if not text:
+    files = [item for item in body.attachments if isinstance(item, dict)][:10]
+    if not text and not files:
         raise LingDaWorkError(ErrorCode.FORBIDDEN, "empty message")
     room_members = _groups(server).members(group_id)
     mentioned = _resolve_mentions(text, room_members, user.id)
@@ -659,6 +688,7 @@ async def send_message(
                 "speaker_name": _user_label(user),
                 "address_expert": bool(body.address_expert),
                 "mentioned_user_ids": mentioned,
+                "attachments": files,
             },
             "response_metadata": {},
             "type": "human",
@@ -686,8 +716,21 @@ async def send_message(
     # thread; the answer arrives on the same wall, so the room keeps one history.
     expert_state = "idle"
     if body.address_expert:
+        # An attachment-only message still needs words for the turn to carry.
+        prompt = text or (
+            "成员发来 "
+            + "、".join(str(item.get("filename") or "附件") for item in files)
+            + "，请先看内容再回答。"
+        )
+        if files:
+            # Hand the expert the workspace paths so it can open what was sent.
+            listing = "\n".join(
+                f"- {item.get('filename') or '附件'}：{item.get('path')}"
+                for item in files
+            )
+            prompt = f"{prompt}\n\n随这条消息附上了文件（工作区相对路径）：\n{listing}"
         try:
-            expert_state = await _room_queue(group_id).submit(server, group, user, text)
+            expert_state = await _room_queue(group_id).submit(server, group, user, prompt)
         except LingDaWorkError as exc:
             logger.warning("group expert turn rejected group=%s: %s", group_id, exc)
             expert_state = "failed"
@@ -705,6 +748,7 @@ async def send_message(
         "addressed_expert": bool(body.address_expert),
         "mentioned_user_ids": mentioned,
         "mentions_me": False,
+        "attachments": files,
         "expert_state": expert_state,
         "created_at": now_ts(),
     }

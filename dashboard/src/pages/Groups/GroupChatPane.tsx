@@ -6,7 +6,9 @@ import { Dropdown, Input, Modal, Popconfirm, Select } from "antd";
 import {
   Bot,
   CheckCheck,
+  FileText,
   MoreHorizontal,
+  Paperclip,
   Plus,
   Search,
   Send,
@@ -20,6 +22,10 @@ import {
   type GroupMessage,
   type GroupRecord,
 } from "../../api/modules/groups";
+import { uploadFile } from "../../api/modules/upload";
+import MediaPreview from "../Agent/Workspace/components/MediaPreview";
+import { getMediaKind } from "../Agent/Workspace/utils/mediaKind";
+import type { GroupAttachment } from "../../api/modules/groups";
 import { apiErrorMessage } from "../../utils/apiError";
 import { message } from "@/utils/antdMessage";
 import { groupColor, groupInitials } from "./GroupList";
@@ -57,6 +63,9 @@ export default function GroupChatPane({
   const [searchHits, setSearchHits] = useState<GroupMessage[]>([]);
   const [searching, setSearching] = useState(false);
   const [jumpSeq, setJumpSeq] = useState(0);
+  const [pendingFiles, setPendingFiles] = useState<GroupAttachment[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingSeq = useRef(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
@@ -148,15 +157,54 @@ export default function GroupChatPane({
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [jumpSeq, messages]);
 
+  const attachFiles = async (picked: FileList | null) => {
+    if (!picked || picked.length === 0) return;
+    if (!group.agent_id) {
+      message.warning(
+        t("chat.groupNoExpertForFiles", "这个房间还没绑在群专家，先绑一个再发文件。"),
+      );
+      return;
+    }
+    setUploading(true);
+    try {
+      for (const file of Array.from(picked).slice(0, 5)) {
+        const res = await uploadFile(group.agent_id, file);
+        setPendingFiles((prev) => [
+          ...prev,
+          {
+            filename: res.filename,
+            media_type: res.media_type,
+            url: res.access_url || res.url,
+            path: res.path,
+          },
+        ]);
+      }
+    } catch (err) {
+      message.warning(
+        apiErrorMessage(err, t("chat.groupUploadFailed", "文件没传上去，再试一次。"), t),
+      );
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   const send = async () => {
     const text = draft.trim();
-    if (!text || sending) return;
+    if (sending) return;
+    if (!text && pendingFiles.length === 0) return;
     setSending(true);
     stickToBottom.current = true;
     try {
-      const created = await groupsApi.send(group.group_id, text, addressExpert);
+      const created = await groupsApi.send(
+        group.group_id,
+        text,
+        addressExpert,
+        pendingFiles,
+      );
       setMessages((prev) => [...prev, created]);
       setDraft("");
+      setPendingFiles([]);
       onRefreshList?.();
       // The expert answers asynchronously on this same wall; only report the
       // cases the reader cannot see for themselves.
@@ -359,7 +407,16 @@ export default function GroupChatPane({
             {t("chat.groupEmptyWall", "还没有消息，说点什么开始吧。")}
           </div>
         ) : (
-          messages.map((msg) => {
+          messages
+            // A turn can leave an empty expert row behind; an empty bubble
+            // says nothing, so it stays off the wall.
+            .filter(
+              (msg) =>
+                !!msg.text?.trim() ||
+                !!msg.attachments?.length ||
+                msg.role === "user",
+            )
+            .map((msg) => {
             const mine = msg.is_me && msg.role === "user";
             const isExpert = msg.role === "assistant";
             const name = msg.sender_name || (isExpert ? expertLabel : "—");
@@ -402,10 +459,39 @@ export default function GroupChatPane({
                   >
                     {/* The expert answers in Markdown, the same way its replies
                         render in a normal conversation; people type plain text. */}
-                    {isExpert ? (
-                      <Markdown content={msg.text} />
-                    ) : (
-                      msg.text
+                    {msg.text
+                      ? isExpert
+                        ? <Markdown content={msg.text} />
+                        : msg.text
+                      : null}
+                    {!!msg.attachments?.length && (
+                      <div className={styles.msgFiles}>
+                        {msg.attachments.map((file) => {
+                          const kind = getMediaKind(file.path || file.filename);
+                          // Workspace media is tenant-guarded, so it has to come
+                          // through an authorised blob fetch rather than an <img>.
+                          return kind ? (
+                            <MediaPreview
+                              key={file.url}
+                              agentId={group.agent_id ?? undefined}
+                              path={file.path || file.filename}
+                              kind={kind}
+                              fromWorkspace={false}
+                            />
+                          ) : (
+                            <a
+                              key={file.url}
+                              className={styles.msgFile}
+                              href={file.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <FileText size={12} strokeWidth={2} />
+                              {file.filename}
+                            </a>
+                          );
+                        })}
+                      </div>
                     )}
                   </div>
                   {msg.addressed_expert && (
@@ -444,6 +530,27 @@ export default function GroupChatPane({
 
       <div className={styles.composer}>
         <div className={styles.composerBox}>
+          {pendingFiles.length > 0 && (
+            <div className={styles.pendingFiles}>
+              {pendingFiles.map((file) => (
+                <span key={file.url} className={styles.pendingFile}>
+                  <Paperclip size={11} strokeWidth={2} />
+                  <span className={styles.pendingName}>{file.filename}</span>
+                  <button
+                    type="button"
+                    className={styles.pendingRemove}
+                    onClick={() =>
+                      setPendingFiles((prev) =>
+                        prev.filter((item) => item.url !== file.url),
+                      )
+                    }
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
           <div className={styles.composerRow}>
             <textarea
               className={styles.composerInput}
@@ -461,7 +568,7 @@ export default function GroupChatPane({
             <button
               type="button"
               className={styles.send}
-              disabled={!draft.trim() || sending}
+              disabled={(!draft.trim() && pendingFiles.length === 0) || sending}
               onClick={() => void send()}
             >
               <Send size={13} strokeWidth={2} style={{ marginRight: 4 }} />
@@ -472,6 +579,24 @@ export default function GroupChatPane({
             <span className={styles.composerHint}>
               Enter {t("chat.groupSendHint", "发送，Shift+Enter 换行")}
             </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              hidden
+              onChange={(e) => void attachFiles(e.target.files)}
+            />
+            <button
+              type="button"
+              className={styles.expertToggle}
+              disabled={uploading}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip size={12} strokeWidth={2} />
+              {uploading
+                ? t("chat.groupUploading", "上传中…")
+                : t("chat.groupAttach", "附件")}
+            </button>
             <button
               type="button"
               className={cx(styles.expertToggle, addressExpert && styles.expertToggleOn)}

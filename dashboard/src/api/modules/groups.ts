@@ -44,9 +44,18 @@ export interface GroupMessage {
   mentioned_user_ids?: number[];
   /** True when this line addresses the viewer by name. */
   mentions_me?: boolean;
+  /** Files sent with this line (images render inline, others as links). */
+  attachments?: GroupAttachment[];
   /** Present on the message just sent: whether the expert turn started. */
   expert_state?: "idle" | "dispatched" | "queued" | "no_model" | "no_agent" | "failed" | string;
   created_at: number;
+}
+
+export interface GroupAttachment {
+  filename: string;
+  media_type: string;
+  url: string;
+  path: string;
 }
 
 export interface GroupCandidate {
@@ -111,10 +120,15 @@ export const groupsApi = {
       `/groups/${groupId}/search?${params.toString()}`,
     );
   },
-  send: (groupId: string, text: string, addressExpert = false) =>
+  send: (
+    groupId: string,
+    text: string,
+    addressExpert = false,
+    attachments: GroupAttachment[] = [],
+  ) =>
     request<GroupMessage>(`/groups/${groupId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ text, address_expert: addressExpert }),
+      body: JSON.stringify({ text, address_expert: addressExpert, attachments }),
     }),
   markRead: (groupId: string) =>
     request<{ ok: boolean }>(`/groups/${groupId}/read`, { method: "POST" }),
