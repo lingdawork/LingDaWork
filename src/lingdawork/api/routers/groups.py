@@ -143,7 +143,8 @@ def _group_payload(
             head = _repos(server).thread_message_repo.head(group.thread_id)
         except Exception:  # pragma: no cover - a fresh room has no projection yet
             head = 0
-    unread = max(0, head - (mine.last_read_seq if mine else 0))
+    last_read = mine.last_read_seq if mine else 0
+    unread = max(0, head - last_read)
     return {
         "group_id": group.group_id,
         "name": group.name,
@@ -160,8 +161,61 @@ def _group_payload(
         "members": [_member_payload(m, viewer_id=viewer_id) for m in members],
         "last_seq": head,
         "unread_count": unread,
+        "mention_unread": _mention_unread(server, group, viewer_id, last_read),
         "is_owner": group.owner_id == viewer_id,
     }
+
+
+def _resolve_mentions(
+    text: str,
+    members: list[ChatGroupMemberRow],
+    sender_id: int,
+) -> list[int]:
+    """People addressed as ``@名字`` in this message, longest name first.
+
+    Longest-first matters for Chinese names: with 张 and 张工 both in the room,
+    ``@张工`` must credit only 张工, not both.
+    """
+    names: list[tuple[str, int]] = []
+    for member in members:
+        if member.user_id == sender_id:
+            continue
+        name = (member.display_name or member.username or "").strip()
+        if name and name != "通用专家":
+            names.append((name, member.user_id))
+    names.sort(key=lambda item: len(item[0]), reverse=True)
+    mentioned: list[int] = []
+    remaining = text
+    for name, user_id in names:
+        token = f"@{name}"
+        if token in remaining:
+            mentioned.append(user_id)
+            remaining = remaining.replace(token, " ")
+    return mentioned
+
+
+def _mention_unread(
+    server: Any,
+    group: ChatGroupRow,
+    viewer_id: int,
+    last_read_seq: int,
+) -> int:
+    """How many unread lines in this room address the viewer by name."""
+    if not group.thread_id:
+        return 0
+    try:
+        rows, _ = _repos(server).thread_message_repo.page(group.thread_id, limit=50)
+    except Exception:  # noqa: BLE001 - a badge is not worth failing the list
+        logger.debug("group mention probe failed group=%s", group.group_id, exc_info=True)
+        return 0
+    count = 0
+    for row in rows:
+        if row.seq <= last_read_seq:
+            continue
+        ids = _message_meta(row.message_json).get("mentioned_user_ids")
+        if isinstance(ids, list) and viewer_id in ids:
+            count += 1
+    return count
 
 
 def _message_text(raw: str) -> str:
@@ -390,6 +444,8 @@ def _serialize_message(
         sender_name = names.get(sender_uid) or str(meta.get("speaker_name") or "")
     elif role == "assistant":
         sender_name = str(meta.get("speaker_name") or "")
+    raw_mentions = meta.get("mentioned_user_ids")
+    mentioned = [int(v) for v in raw_mentions if isinstance(v, int)] if isinstance(raw_mentions, list) else []
     return {
         "seq": row.seq,
         "message_id": row.message_id,
@@ -399,6 +455,8 @@ def _serialize_message(
         "sender_name": sender_name,
         "is_me": sender_uid is not None and sender_uid == viewer_id,
         "addressed_expert": bool(meta.get("address_expert")),
+        "mentioned_user_ids": mentioned,
+        "mentions_me": viewer_id in mentioned,
         "created_at": row.created_at,
     }
 
@@ -590,6 +648,8 @@ async def send_message(
     text = body.text.strip()
     if not text:
         raise LingDaWorkError(ErrorCode.FORBIDDEN, "empty message")
+    room_members = _groups(server).members(group_id)
+    mentioned = _resolve_mentions(text, room_members, user.id)
     payload = {
         "type": "human",
         "data": {
@@ -598,6 +658,7 @@ async def send_message(
                 "speaker_user_id": user.id,
                 "speaker_name": _user_label(user),
                 "address_expert": bool(body.address_expert),
+                "mentioned_user_ids": mentioned,
             },
             "response_metadata": {},
             "type": "human",
@@ -642,6 +703,8 @@ async def send_message(
         "sender_name": _user_label(user),
         "is_me": True,
         "addressed_expert": bool(body.address_expert),
+        "mentioned_user_ids": mentioned,
+        "mentions_me": False,
         "expert_state": expert_state,
         "created_at": now_ts(),
     }

@@ -174,6 +174,11 @@ export default function GroupList({
                       })}
                   </span>
                 </span>
+                {group.mention_unread > 0 ? (
+                  <span className={styles.itemMention} title={t("chat.groupMentioned", "有人 @ 你")}>
+                    @
+                  </span>
+                ) : null}
                 {group.unread_count > 0 && (
                   <span className={styles.itemBadge}>
                     {group.unread_count > 99 ? "99+" : group.unread_count}

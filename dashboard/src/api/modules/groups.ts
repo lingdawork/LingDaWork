@@ -26,6 +26,8 @@ export interface GroupRecord {
   members: GroupMember[];
   last_seq: number;
   unread_count: number;
+  /** Unread lines in this room that address me by name. */
+  mention_unread: number;
   is_owner: boolean;
 }
 
@@ -38,6 +40,10 @@ export interface GroupMessage {
   sender_name: string;
   is_me: boolean;
   addressed_expert: boolean;
+  /** People this message addresses as @名字. */
+  mentioned_user_ids?: number[];
+  /** True when this line addresses the viewer by name. */
+  mentions_me?: boolean;
   /** Present on the message just sent: whether the expert turn started. */
   expert_state?: "idle" | "dispatched" | "queued" | "no_model" | "no_agent" | "failed" | string;
   created_at: number;

@@ -591,3 +591,23 @@
 .person:hover .personRemove {
   opacity: 1;
 }
+
+/* Someone typed "@你的名字" in a room you have not opened yet. */
+.itemMention {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 9px;
+  border: 1px solid var(--fn-accent);
+  color: var(--fn-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+
+/* A line that addresses me by name: same wall, one notch louder. */
+.bubbleMentionsMe {
+  border-color: var(--fn-accent);
+  box-shadow: 0 0 0 1px var(--fn-accent) inset;
+}

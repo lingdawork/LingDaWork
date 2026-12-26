@@ -297,6 +297,7 @@ export default function GroupChatPane({
                       styles.bubble,
                       mine && styles.bubbleMine,
                       isExpert && styles.bubbleExpert,
+                      msg.mentions_me && styles.bubbleMentionsMe,
                     )}
                   >
                     {/* The expert answers in Markdown, the same way its replies
