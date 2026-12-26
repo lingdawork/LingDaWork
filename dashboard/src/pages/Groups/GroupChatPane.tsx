@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import cx from "classnames";
@@ -37,6 +37,8 @@ import type {
   GroupRoomFile,
 } from "../../api/modules/groups";
 import { apiErrorMessage } from "../../utils/apiError";
+import { isOwnedExpert } from "../../utils/sharedExpert";
+import { useAgent } from "../../context/AgentContext";
 import { message } from "@/utils/antdMessage";
 import { groupColor, groupInitials } from "./GroupList";
 import styles from "./index.module.less";
@@ -70,6 +72,16 @@ export default function GroupChatPane({
 }: GroupChatPaneProps) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { agents } = useAgent();
+  // Same pool the create drawer offers: experts this account owns, not teams
+  // and not bridge stubs.
+  const swapChoices = useMemo(
+    () =>
+      agents
+        .filter((item) => item.kind !== "team" && !item.bridge && isOwnedExpert(item))
+        .map((item) => ({ value: item.agent_id, label: item.name })),
+    [agents],
+  );
   const [messages, setMessages] = useState<GroupMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [draft, setDraft] = useState("");
@@ -391,11 +403,36 @@ export default function GroupChatPane({
 
   const expertLabel = agentName || t("chat.groupExpertFallback", "群内专家");
 
-  // Room settings live on the room itself: rename and dissolve, nothing global.
+  // Room settings live on the room itself: rename, swap the expert, dissolve.
   const [renameOpen, setRenameOpen] = useState(false);
   const [renameValue, setRenameValue] = useState("");
+  const [expertOpen, setExpertOpen] = useState(false);
+  const [expertValue, setExpertValue] = useState<string | null>(null);
   const [dissolveOpen, setDissolveOpen] = useState(false);
   const [savingHead, setSavingHead] = useState(false);
+
+  const openExpert = () => {
+    setExpertValue(group.agent_id ?? null);
+    setExpertOpen(true);
+  };
+
+  const submitExpert = async () => {
+    if (!expertValue || expertValue === group.agent_id) {
+      setExpertOpen(false);
+      return;
+    }
+    setSavingHead(true);
+    try {
+      await groupsApi.update(group.group_id, { agent_id: expertValue });
+      message.success(t("chat.groupExpertSwapped", "在群专家已更换"));
+      setExpertOpen(false);
+      onRefreshList?.();
+    } catch (err) {
+      message.error(apiErrorMessage(err, t("chat.groupSaveFailed", "保存失败，稍后再试"), t));
+    } finally {
+      setSavingHead(false);
+    }
+  };
 
   const openRename = () => {
     setRenameValue(group.name);
@@ -499,6 +536,10 @@ export default function GroupChatPane({
               items: [
                 { key: "rename", label: t("chat.groupRename", "修改群名") },
                 {
+                  key: "expert",
+                  label: t("chat.groupSwapExpert", "更换在群专家"),
+                },
+                {
                   key: "dissolve",
                   label: t("chat.groupDissolve", "解散群聊"),
                   danger: true,
@@ -506,6 +547,7 @@ export default function GroupChatPane({
               ],
               onClick: ({ key }) => {
                 if (key === "rename") openRename();
+                if (key === "expert") openExpert();
                 if (key === "dissolve") setDissolveOpen(true);
               },
             }}
@@ -900,6 +942,31 @@ export default function GroupChatPane({
           placeholder={t("chat.groupNamePlaceholder", "比如 项目-Alpha")}
           maxLength={40}
         />
+      </Modal>
+
+      <Modal
+        open={expertOpen}
+        title={t("chat.groupSwapExpert", "更换在群专家")}
+        okText={t("common.save", "保存")}
+        cancelText={t("common.cancel", "取消")}
+        confirmLoading={savingHead}
+        onOk={() => void submitExpert()}
+        onCancel={() => setExpertOpen(false)}
+      >
+        <Select
+          style={{ width: "100%" }}
+          value={expertValue ?? undefined}
+          onChange={(v) => setExpertValue(v)}
+          options={swapChoices}
+          placeholder={t("chat.groupPickExpert", "选一个专家")}
+          notFoundContent={t("chat.groupNoExpert", "还没有专家，先去创建一个")}
+        />
+        <p style={{ color: "var(--fn-text-secondary)", fontSize: 13, margin: "12px 0 0" }}>
+          {t(
+            "chat.groupSwapExpertHint",
+            "换人后，后面 @ 专家就交给新的人回答；群里的历史消息和附件都留在原处。",
+          )}
+        </p>
       </Modal>
 
       <Modal
