@@ -12,6 +12,7 @@ import {
   MoreHorizontal,
   Paperclip,
   Plus,
+  Reply,
   Search,
   Send,
   Users,
@@ -73,6 +74,7 @@ export default function GroupChatPane({
   const [searchHits, setSearchHits] = useState<GroupMessage[]>([]);
   const [searching, setSearching] = useState(false);
   const [jumpSeq, setJumpSeq] = useState(0);
+  const [replyTarget, setReplyTarget] = useState<GroupMessage | null>(null);
   const [notifyOn, setNotifyOn] = useState(
     () => window.localStorage.getItem(NOTIFY_KEY) === "1",
   );
@@ -272,10 +274,12 @@ export default function GroupChatPane({
         text,
         addressExpert,
         pendingFiles,
+        replyTarget?.seq ?? null,
       );
       setMessages((prev) => [...prev, created]);
       setDraft("");
       setPendingFiles([]);
+      setReplyTarget(null);
       onRefreshList?.();
       // The expert answers asynchronously on this same wall; only report the
       // cases the reader cannot see for themselves.
@@ -546,6 +550,23 @@ export default function GroupChatPane({
                   >
                     {/* The expert answers in Markdown, the same way its replies
                         render in a normal conversation; people type plain text. */}
+                    {msg.reply_to && (
+                      <button
+                        type="button"
+                        className={styles.quote}
+                        onClick={() => void jumpTo(msg.reply_to!.seq)}
+                      >
+                        <span className={styles.quoteWho}>
+                          {msg.reply_to.sender_name}
+                        </span>
+                        <span className={styles.quoteText}>
+                          {msg.reply_to.text ||
+                            t("chat.groupQuoteFile", "{{count}} 个附件", {
+                              count: msg.reply_to.attachments,
+                            })}
+                        </span>
+                      </button>
+                    )}
                     {msg.text
                       ? isExpert
                         ? <Markdown content={msg.text} />
@@ -581,6 +602,14 @@ export default function GroupChatPane({
                       </div>
                     )}
                   </div>
+                  <button
+                    type="button"
+                    className={styles.msgReply}
+                    aria-label={t("chat.groupReply", "回复")}
+                    onClick={() => setReplyTarget(msg)}
+                  >
+                    <Reply size={13} strokeWidth={2} />
+                  </button>
                   {mine && otherMembers.length > 1 && (
                     <div className={styles.msgFoot}>
                       <CheckCheck size={12} strokeWidth={2} />
@@ -627,6 +656,25 @@ export default function GroupChatPane({
 
       <div className={styles.composer}>
         <div className={styles.composerBox}>
+          {replyTarget && (
+            <div className={styles.composerQuote}>
+              <span className={styles.quoteWho}>{replyTarget.sender_name}</span>
+              <span className={styles.quoteText}>
+                {(replyTarget.text ||
+                  t("chat.groupQuoteFile", "{{count}} 个附件", {
+                    count: replyTarget.attachments?.length ?? 0,
+                  })
+                ).slice(0, 60)}
+              </span>
+              <button
+                type="button"
+                className={styles.pendingRemove}
+                onClick={() => setReplyTarget(null)}
+              >
+                ×
+              </button>
+            </div>
+          )}
           {pendingFiles.length > 0 && (
             <div className={styles.pendingFiles}>
               {pendingFiles.map((file) => (

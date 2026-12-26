@@ -50,9 +50,18 @@ export interface GroupMessage {
   mentions_me?: boolean;
   /** Files sent with this line (images render inline, others as links). */
   attachments?: GroupAttachment[];
+  /** The line this one answers, if the sender quoted one. */
+  reply_to?: GroupQuote | null;
   /** Present on the message just sent: whether the expert turn started. */
   expert_state?: "idle" | "dispatched" | "queued" | "no_model" | "no_agent" | "failed" | string;
   created_at: number;
+}
+
+export interface GroupQuote {
+  seq: number;
+  sender_name: string;
+  text: string;
+  attachments: number;
 }
 
 export interface GroupAttachment {
@@ -129,10 +138,16 @@ export const groupsApi = {
     text: string,
     addressExpert = false,
     attachments: GroupAttachment[] = [],
+    replyToSeq: number | null = null,
   ) =>
     request<GroupMessage>(`/groups/${groupId}/messages`, {
       method: "POST",
-      body: JSON.stringify({ text, address_expert: addressExpert, attachments }),
+      body: JSON.stringify({
+        text,
+        address_expert: addressExpert,
+        attachments,
+        reply_to_seq: replyToSeq,
+      }),
     }),
   markRead: (groupId: string) =>
     request<{ ok: boolean }>(`/groups/${groupId}/read`, { method: "POST" }),

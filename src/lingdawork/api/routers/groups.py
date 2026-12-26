@@ -76,6 +76,10 @@ class MessageBody(BaseModel):
         default_factory=list,
         description="Files already uploaded to the room expert's workspace",
     )
+    reply_to_seq: int | None = Field(
+        default=None,
+        description="Sequence of the line this message answers",
+    )
 
 
 def _repos(server: Any) -> Any:
@@ -437,6 +441,32 @@ def _room_queue(group_id: str) -> _RoomExpertQueue:
     return queue
 
 
+def _quoted_line(
+    server: Any,
+    group: ChatGroupRow,
+    seq: int | None,
+) -> dict[str, Any] | None:
+    """The quoted line, rebuilt from storage so a client cannot fake it."""
+    if seq is None or not group.thread_id:
+        return None
+    # range_rows reads the interval (seq, end], so a single line sits at (seq-1, seq].
+    rows = _repos(server).thread_message_repo.range_rows(group.thread_id, seq - 1, seq)
+    if not rows:
+        return None
+    row = rows[0]
+    meta = _message_meta(row.message_json)
+    text = _message_text(row.message_json).strip()
+    name = str(meta.get("speaker_name") or "").strip()
+    if not name:
+        name = "通用专家" if row.role == "ai" else "成员"
+    return {
+        "seq": seq,
+        "sender_name": name,
+        "text": text[:160],
+        "attachments": len(_attachments(meta)),
+    }
+
+
 def _attachments(meta: dict[str, Any]) -> list[dict[str, Any]]:
     """Files carried by a room line, trimmed to what the wall needs to render."""
     raw = meta.get("attachments")
@@ -494,6 +524,7 @@ def _serialize_message(
         "mentioned_user_ids": mentioned,
         "mentions_me": viewer_id in mentioned,
         "attachments": _attachments(meta),
+        "reply_to": meta.get("reply_to") if isinstance(meta.get("reply_to"), dict) else None,
         "created_at": row.created_at,
     }
 
@@ -688,6 +719,7 @@ async def send_message(
         raise LingDaWorkError(ErrorCode.FORBIDDEN, "empty message")
     room_members = _groups(server).members(group_id)
     mentioned = _resolve_mentions(text, room_members, user.id)
+    quoted = _quoted_line(server, group, body.reply_to_seq)
     payload = {
         "type": "human",
         "data": {
@@ -698,6 +730,7 @@ async def send_message(
                 "address_expert": bool(body.address_expert),
                 "mentioned_user_ids": mentioned,
                 "attachments": files,
+                "reply_to": quoted,
             },
             "response_metadata": {},
             "type": "human",
@@ -758,6 +791,7 @@ async def send_message(
         "mentioned_user_ids": mentioned,
         "mentions_me": False,
         "attachments": files,
+        "reply_to": quoted,
         "expert_state": expert_state,
         "created_at": now_ts(),
     }
