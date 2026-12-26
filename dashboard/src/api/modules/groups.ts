@@ -7,6 +7,10 @@ export interface GroupMember {
   role: "owner" | "member" | string;
   is_owner: boolean;
   is_me: boolean;
+  /** Highest message sequence this member has read. */
+  last_read_seq?: number;
+  /** Messages this member has not opened yet. */
+  unread?: number;
   joined_at: number;
 }
 

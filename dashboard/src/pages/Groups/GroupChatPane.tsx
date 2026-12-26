@@ -292,6 +292,10 @@ export default function GroupChatPane({
     }
   };
 
+  const otherMembers = group.members.filter((m) => !m.is_me);
+  const readByCount = (seq: number) =>
+    otherMembers.filter((m) => (m.last_read_seq ?? 0) >= seq).length;
+
   return (
     <div className={styles.chat}>
       <div className={styles.chatHead}>
@@ -494,6 +498,16 @@ export default function GroupChatPane({
                       </div>
                     )}
                   </div>
+                  {mine && otherMembers.length > 1 && (
+                    <div className={styles.msgFoot}>
+                      <CheckCheck size={12} strokeWidth={2} />
+                      {readByCount(msg.seq) > 0
+                        ? t("chat.groupReadBy", "{{count}} 人已读", {
+                            count: readByCount(msg.seq),
+                          })
+                        : t("chat.groupUnreadBy", "还没人看")}
+                    </div>
+                  )}
                   {msg.addressed_expert && (
                     <div className={styles.msgFoot}>
                       <CheckCheck size={12} strokeWidth={2} />
@@ -748,6 +762,13 @@ export function GroupInfoPanel({
                 ? t("chat.groupOwner", "群主")
                 : t("chat.groupMember", "成员")}
             </span>
+            {typeof m.unread === "number" && m.unread > 0 && !m.is_me && (
+              <span className={styles.personUnread}>
+                {t("chat.groupMemberUnread", "{{count}} 条未读", {
+                  count: m.unread,
+                })}
+              </span>
+            )}
             {group.is_owner && !m.is_owner && (
               <Popconfirm
                 title={t("chat.groupRemoveConfirm", "把这个成员移出房间？")}

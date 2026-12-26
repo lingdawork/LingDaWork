@@ -120,7 +120,12 @@ def _load_group(server: Any, group_id: str) -> ChatGroupRow:
     return group
 
 
-def _member_payload(member: ChatGroupMemberRow, *, viewer_id: int) -> dict[str, Any]:
+def _member_payload(
+    member: ChatGroupMemberRow,
+    *,
+    viewer_id: int,
+    head: int = 0,
+) -> dict[str, Any]:
     name = (member.display_name or member.username or "").strip() or f"用户{member.user_id}"
     return {
         "user_id": member.user_id,
@@ -129,6 +134,8 @@ def _member_payload(member: ChatGroupMemberRow, *, viewer_id: int) -> dict[str, 
         "role": member.role,
         "is_owner": member.role == ROLE_OWNER,
         "is_me": member.user_id == viewer_id,
+        "last_read_seq": member.last_read_seq,
+        "unread": max(0, head - member.last_read_seq),
         "joined_at": member.joined_at,
     }
 
@@ -162,7 +169,9 @@ def _group_payload(
         "created_at": group.created_at,
         "updated_at": group.updated_at,
         "member_count": len(members),
-        "members": [_member_payload(m, viewer_id=viewer_id) for m in members],
+        "members": [
+            _member_payload(m, viewer_id=viewer_id, head=head) for m in members
+        ],
         "last_seq": head,
         "unread_count": unread,
         "mention_unread": _mention_unread(server, group, viewer_id, last_read),
