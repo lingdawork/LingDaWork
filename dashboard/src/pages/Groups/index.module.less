@@ -795,10 +795,23 @@
   white-space: nowrap;
 }
 
-.msgReply {
+.msgActions {
   position: absolute;
   top: 0;
   right: 0;
+  display: inline-flex;
+  gap: 4px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.msgRow:hover .msgActions {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.msgAction {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -809,19 +822,24 @@
   background: var(--fn-bg-elevated, #fff);
   color: var(--fn-text-tertiary);
   cursor: pointer;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s ease;
 }
 
-.msgRow:hover .msgReply {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-.msgReply:hover {
+.msgAction:hover {
   color: var(--fn-accent);
   border-color: var(--fn-accent);
+}
+
+.revokedLine {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--fn-text-tertiary);
+}
+
+.editedTag {
+  display: inline-block;
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--fn-text-tertiary);
 }
 
 .quote {

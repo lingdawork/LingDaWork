@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+from dataclasses import replace
 import logging
 import time
 from typing import Any, cast
@@ -441,6 +442,63 @@ def _room_queue(group_id: str) -> _RoomExpertQueue:
     return queue
 
 
+# A room line is editable while the conversation around it is still fresh.
+EDIT_WINDOW_SECONDS = 15 * 60
+# Recalls stay possible all day: a wrong attachment may surface hours later.
+RECALL_WINDOW_SECONDS = 24 * 60 * 60
+
+
+def _member_names(server: Any, group_id: str) -> dict[int, str]:
+    members = _groups(server).members(group_id)
+    return {
+        m.user_id: (m.display_name or m.username or f"用户{m.user_id}")
+        for m in members
+    }
+
+
+def _own_line(
+    server: Any,
+    group: ChatGroupRow,
+    user: Any,
+    seq: int,
+) -> tuple[Any, dict[str, Any]]:
+    """The stored line at ``seq``, proven to belong to this sender."""
+    if not group.thread_id:
+        raise LingDaWorkError(ErrorCode.NOT_FOUND, "group has no conversation thread")
+    # range_rows reads (start, end], so one line sits at (seq-1, seq].
+    rows = _repos(server).thread_message_repo.range_rows(
+        group.thread_id, seq - 1, seq
+    )
+    if not rows:
+        raise LingDaWorkError(ErrorCode.NOT_FOUND, f"line {seq} not found")
+    row = rows[0]
+    meta = _message_meta(row.message_json)
+    if int(meta.get("speaker_user_id") or 0) != int(user.id):
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "only the sender may change a line")
+    return row, meta
+
+
+def _rewrite_line(
+    server: Any,
+    group: ChatGroupRow,
+    row: Any,
+    meta: dict[str, Any],
+) -> Any:
+    """Persist the edited payload and hand back the updated row.
+
+    The caller serialises this return value: the stored row it read is a frozen
+    snapshot, so answering from it would show the pre-edit text.
+    """
+    wire = json.loads(row.message_json)
+    data = wire.setdefault("data", {})
+    data["additional_kwargs"] = meta
+    payload = json.dumps(wire, ensure_ascii=False)
+    _repos(server).thread_message_repo.update_message_json(
+        group.thread_id, row.seq, payload
+    )
+    return replace(row, message_json=payload)
+
+
 def _quoted_line(
     server: Any,
     group: ChatGroupRow,
@@ -512,11 +570,16 @@ def _serialize_message(
         sender_name = str(meta.get("speaker_name") or "")
     raw_mentions = meta.get("mentioned_user_ids")
     mentioned = [int(v) for v in raw_mentions if isinstance(v, int)] if isinstance(raw_mentions, list) else []
+    revoked = bool(meta.get("revoked"))
+    edited_text = meta.get("edited_text")
+    text = "" if revoked else str(edited_text or _message_text(row.message_json))
     return {
         "seq": row.seq,
         "message_id": row.message_id,
         "role": role,
-        "text": _message_text(row.message_json),
+        "text": text,
+        "revoked": revoked,
+        "edited": bool(edited_text) and not revoked,
         "sender_user_id": sender_uid,
         "sender_name": sender_name,
         "is_me": sender_uid is not None and sender_uid == viewer_id,
@@ -686,11 +749,7 @@ async def list_messages(
     )
     if before_seq is not None:
         rows = [r for r in rows if r.seq < int(before_seq)]
-    members = _groups(server).members(group.group_id)
-    names = {
-        m.user_id: (m.display_name or m.username or f"用户{m.user_id}")
-        for m in members
-    }
+    names = _member_names(server, group.group_id)
     items = [
         item
         for item in (_serialize_message(r, viewer_id=user.id, names=names) for r in rows)
@@ -816,11 +875,7 @@ async def search_messages(
     rows = _repos(server).thread_message_repo.search(
         group.thread_id, needle, limit=capped * 3
     )
-    members = _groups(server).members(group.group_id)
-    names = {
-        m.user_id: (m.display_name or m.username or f"用户{m.user_id}")
-        for m in members
-    }
+    names = _member_names(server, group.group_id)
     lowered = needle.lower()
     items: list[dict[str, Any]] = []
     for row in rows:
@@ -847,6 +902,61 @@ async def mark_read(
         head = _repos(server).thread_message_repo.head(group.thread_id)
         _groups(server).set_last_read(group_id, user.id, head)
     return {"ok": True}
+
+
+class EditBody(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+
+
+@router.patch("/groups/{group_id}/messages/{seq}", summary="Edit a line I sent")
+async def edit_message(
+    group_id: str,
+    seq: int,
+    body: EditBody,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    row, meta = _own_line(server, group, user, seq)
+    if meta.get("revoked"):
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "a recalled line cannot be edited")
+    if now_ts() - int(row.created_at) > EDIT_WINDOW_SECONDS:
+        raise LingDaWorkError(
+            ErrorCode.FORBIDDEN, "this line is past the edit window"
+        )
+    text = body.text.strip()
+    if not text:
+        raise LingDaWorkError(ErrorCode.FORBIDDEN, "empty message")
+    meta["edited_text"] = text
+    meta["edited_at"] = now_ts()
+    row = _rewrite_line(server, group, row, meta)
+    names = _member_names(server, group.group_id)
+    return _serialize_message(row, viewer_id=user.id, names=names) or {}
+
+
+@router.post("/groups/{group_id}/messages/{seq}/revoke", summary="Recall a line I sent")
+async def revoke_message(
+    group_id: str,
+    seq: int,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    row, meta = _own_line(server, group, user, seq)
+    if meta.get("revoked"):
+        names = _member_names(server, group.group_id)
+        return _serialize_message(row, viewer_id=user.id, names=names) or {}
+    if now_ts() - int(row.created_at) > RECALL_WINDOW_SECONDS:
+        raise LingDaWorkError(
+            ErrorCode.FORBIDDEN, "this line is past the recall window"
+        )
+    meta["revoked"] = True
+    meta["revoked_at"] = now_ts()
+    row = _rewrite_line(server, group, row, meta)
+    names = _member_names(server, group.group_id)
+    return _serialize_message(row, viewer_id=user.id, names=names) or {}
 
 
 @router.get("/groups/people/candidates", summary="People I can add to a group chat")

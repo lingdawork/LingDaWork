@@ -52,6 +52,10 @@ export interface GroupMessage {
   attachments?: GroupAttachment[];
   /** The line this one answers, if the sender quoted one. */
   reply_to?: GroupQuote | null;
+  /** Sender took the line back; text and files are withheld. */
+  revoked?: boolean;
+  /** Sender rewrote it after sending; `text` is already the new wording. */
+  edited?: boolean;
   /** Present on the message just sent: whether the expert turn started. */
   expert_state?: "idle" | "dispatched" | "queued" | "no_model" | "no_agent" | "failed" | string;
   created_at: number;
@@ -148,6 +152,15 @@ export const groupsApi = {
         attachments,
         reply_to_seq: replyToSeq,
       }),
+    }),
+  editMessage: (groupId: string, seq: number, text: string) =>
+    request<GroupMessage>(`/groups/${groupId}/messages/${seq}`, {
+      method: "PATCH",
+      body: JSON.stringify({ text }),
+    }),
+  revokeMessage: (groupId: string, seq: number) =>
+    request<GroupMessage>(`/groups/${groupId}/messages/${seq}/revoke`, {
+      method: "POST",
     }),
   markRead: (groupId: string) =>
     request<{ ok: boolean }>(`/groups/${groupId}/read`, { method: "POST" }),

@@ -328,6 +328,26 @@ class ThreadMessageRepo:
                 inserted += 1
         return inserted
 
+    def update_message_json(
+        self,
+        thread_id: str,
+        seq: int,
+        message_json: str,
+    ) -> bool:
+        """Rewrite one stored line in place.
+
+        Room edits and recalls land here instead of appending a copy, so the
+        wall keeps exactly one line per turn while the payload carries the
+        change markers.
+        """
+        with self._db.transaction() as conn:
+            cur = conn.execute(
+                f"UPDATE thread_messages SET message_json = ? "
+                f"WHERE thread_id = ? AND seq = ? AND {tenant_clause()}",
+                (message_json, thread_id, seq, tenant_arg()),
+            )
+            return bool(cur.rowcount)
+
     def replace_all(
         self,
         thread_id: str,

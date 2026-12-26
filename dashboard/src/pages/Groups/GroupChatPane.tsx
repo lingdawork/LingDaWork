@@ -11,10 +11,12 @@ import {
   FileText,
   MoreHorizontal,
   Paperclip,
+  Pencil,
   Plus,
   Reply,
   Search,
   Send,
+  Undo2,
   Users,
   X,
 } from "lucide-react";
@@ -75,6 +77,9 @@ export default function GroupChatPane({
   const [searching, setSearching] = useState(false);
   const [jumpSeq, setJumpSeq] = useState(0);
   const [replyTarget, setReplyTarget] = useState<GroupMessage | null>(null);
+  const [editing, setEditing] = useState<GroupMessage | null>(null);
+  const [editingText, setEditingText] = useState("");
+  const [savingEdit, setSavingEdit] = useState(false);
   const [notifyOn, setNotifyOn] = useState(
     () => window.localStorage.getItem(NOTIFY_KEY) === "1",
   );
@@ -190,6 +195,52 @@ export default function GroupChatPane({
     const el = document.getElementById(`ldw-group-seq-${jumpSeq}`);
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [jumpSeq, messages]);
+
+  const openEdit = (msg: GroupMessage) => {
+    setEditing(msg);
+    setEditingText(msg.text);
+  };
+
+  const saveEdit = async () => {
+    if (!editing) return;
+    const text = editingText.trim();
+    if (!text || savingEdit) return;
+    setSavingEdit(true);
+    try {
+      const updated = await groupsApi.editMessage(group.group_id, editing.seq, text);
+      setMessages((prev) =>
+        prev.map((m) => (m.seq === updated.seq ? { ...m, ...updated } : m)),
+      );
+      setEditing(null);
+    } catch (err) {
+      message.warning(
+        apiErrorMessage(err, t("chat.groupEditFailed", "这条没能改，可能过了可编辑时间。"), t),
+      );
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const revokeLine = (msg: GroupMessage) => {
+    Modal.confirm({
+      title: t("chat.groupRevokeConfirm", "撤回这条消息？"),
+      content: t("chat.groupRevokeHint", "群里所有人都会看到「已撤回」，原文不再显示。"),
+      okText: t("chat.groupRevokeOk", "撤回"),
+      cancelText: t("common.cancel", "取消"),
+      onOk: async () => {
+        try {
+          const updated = await groupsApi.revokeMessage(group.group_id, msg.seq);
+          setMessages((prev) =>
+            prev.map((m) => (m.seq === updated.seq ? { ...m, ...updated } : m)),
+          );
+        } catch (err) {
+          message.warning(
+            apiErrorMessage(err, t("chat.groupRevokeFailed", "这条没能撤回。"), t),
+          );
+        }
+      },
+    });
+  };
 
   const notifyIncoming = (rows: GroupMessage[]) => {
     if (!notifyRef.current) return;
@@ -548,9 +599,14 @@ export default function GroupChatPane({
                       msg.mentions_me && styles.bubbleMentionsMe,
                     )}
                   >
+                    {msg.revoked ? (
+                      <span className={styles.revokedLine}>
+                        {t("chat.groupRevoked", "这条消息已撤回")}
+                      </span>
+                    ) : null}
                     {/* The expert answers in Markdown, the same way its replies
                         render in a normal conversation; people type plain text. */}
-                    {msg.reply_to && (
+                    {!msg.revoked && msg.reply_to && (
                       <button
                         type="button"
                         className={styles.quote}
@@ -567,12 +623,17 @@ export default function GroupChatPane({
                         </span>
                       </button>
                     )}
-                    {msg.text
+                    {!msg.revoked && msg.text
                       ? isExpert
                         ? <Markdown content={msg.text} />
                         : msg.text
                       : null}
-                    {!!msg.attachments?.length && (
+                    {!msg.revoked && msg.edited && (
+                      <span className={styles.editedTag}>
+                        {t("chat.groupEdited", "已编辑")}
+                      </span>
+                    )}
+                    {!msg.revoked && !!msg.attachments?.length && (
                       <div className={styles.msgFiles}>
                         {msg.attachments.map((file) => {
                           const kind = getMediaKind(file.path || file.filename);
@@ -602,14 +663,38 @@ export default function GroupChatPane({
                       </div>
                     )}
                   </div>
-                  <button
-                    type="button"
-                    className={styles.msgReply}
-                    aria-label={t("chat.groupReply", "回复")}
-                    onClick={() => setReplyTarget(msg)}
-                  >
-                    <Reply size={13} strokeWidth={2} />
-                  </button>
+                  {!msg.revoked && (
+                    <div className={styles.msgActions}>
+                      <button
+                        type="button"
+                        className={styles.msgAction}
+                        aria-label={t("chat.groupReply", "回复")}
+                        onClick={() => setReplyTarget(msg)}
+                      >
+                        <Reply size={13} strokeWidth={2} />
+                      </button>
+                      {mine && (
+                        <button
+                          type="button"
+                          className={styles.msgAction}
+                          aria-label={t("chat.groupEdit", "编辑")}
+                          onClick={() => openEdit(msg)}
+                        >
+                          <Pencil size={13} strokeWidth={2} />
+                        </button>
+                      )}
+                      {mine && (
+                        <button
+                          type="button"
+                          className={styles.msgAction}
+                          aria-label={t("chat.groupRevoke", "撤回")}
+                          onClick={() => revokeLine(msg)}
+                        >
+                          <Undo2 size={13} strokeWidth={2} />
+                        </button>
+                      )}
+                    </div>
+                  )}
                   {mine && otherMembers.length > 1 && (
                     <div className={styles.msgFoot}>
                       <CheckCheck size={12} strokeWidth={2} />
@@ -788,6 +873,23 @@ export default function GroupChatPane({
             "群里的消息会一起消失，成员将无法再进入这个房间。",
           )}
         </p>
+      </Modal>
+
+      <Modal
+        title={t("chat.groupEditTitle", "编辑这条消息")}
+        open={!!editing}
+        onCancel={() => setEditing(null)}
+        onOk={() => void saveEdit()}
+        okText={t("common.save", "保存")}
+        cancelText={t("common.cancel", "取消")}
+        confirmLoading={savingEdit}
+      >
+        <Input.TextArea
+          value={editingText}
+          rows={4}
+          maxLength={8000}
+          onChange={(e) => setEditingText(e.target.value)}
+        />
       </Modal>
     </div>
   );
