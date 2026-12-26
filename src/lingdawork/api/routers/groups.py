@@ -909,6 +909,47 @@ async def search_messages(
     return {"items": items, "query": needle}
 
 
+@router.get("/groups/{group_id}/files", summary="Files shared in this room")
+async def list_files(
+    group_id: str,
+    limit: int = 60,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    """One line per distinct file, newest first, pointing back at its message."""
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    if not group.thread_id:
+        return {"items": []}
+    capped = max(1, min(int(limit), 200))
+    rows, _ = _repos(server).thread_message_repo.page(group.thread_id, limit=300)
+    names = _member_names(server, group.group_id)
+    seen: set[str] = set()
+    items: list[dict[str, Any]] = []
+    for row in reversed(rows):
+        meta = _message_meta(row.message_json)
+        if meta.get("revoked"):
+            continue
+        for file in _attachments(meta):
+            if file["url"] in seen:
+                continue
+            seen.add(file["url"])
+            sender_id = meta.get("speaker_user_id")
+            items.append(
+                {
+                    **file,
+                    "seq": row.seq,
+                    "sender_name": names.get(int(sender_id), "")
+                    if isinstance(sender_id, int)
+                    else "通用专家",
+                    "created_at": row.created_at,
+                }
+            )
+            if len(items) >= capped:
+                return {"items": items}
+    return {"items": items}
+
+
 @router.post("/groups/{group_id}/read", summary="Mark the room as read")
 async def mark_read(
     group_id: str,

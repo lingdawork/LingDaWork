@@ -77,6 +77,12 @@ export interface GroupAttachment {
   path: string;
 }
 
+export interface GroupRoomFile extends GroupAttachment {
+  seq: number;
+  sender_name: string;
+  created_at: number;
+}
+
 export interface GroupCandidate {
   user_id: number;
   name: string;
@@ -164,6 +170,8 @@ export const groupsApi = {
     request<GroupMessage>(`/groups/${groupId}/messages/${seq}/revoke`, {
       method: "POST",
     }),
+  files: (groupId: string, limit = 60) =>
+    request<{ items: GroupRoomFile[] }>(`/groups/${groupId}/files?limit=${limit}`),
   markRead: (groupId: string) =>
     request<{ ok: boolean }>(`/groups/${groupId}/read`, { method: "POST" }),
   candidates: () => request<GroupCandidate[]>("/groups/people/candidates"),

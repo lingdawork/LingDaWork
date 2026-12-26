@@ -10,6 +10,7 @@ import {
   Bot,
   CheckCheck,
   FileText,
+  FolderOpen,
   MoreHorizontal,
   Paperclip,
   Pencil,
@@ -31,7 +32,10 @@ import {
 import { uploadFile } from "../../api/modules/upload";
 import MediaPreview from "../Agent/Workspace/components/MediaPreview";
 import { getMediaKind } from "../Agent/Workspace/utils/mediaKind";
-import type { GroupAttachment } from "../../api/modules/groups";
+import type {
+  GroupAttachment,
+  GroupRoomFile,
+} from "../../api/modules/groups";
 import { apiErrorMessage } from "../../utils/apiError";
 import { message } from "@/utils/antdMessage";
 import { groupColor, groupInitials } from "./GroupList";
@@ -79,6 +83,8 @@ export default function GroupChatPane({
   const [jumpSeq, setJumpSeq] = useState(0);
   const [replyTarget, setReplyTarget] = useState<GroupMessage | null>(null);
   const [editing, setEditing] = useState<GroupMessage | null>(null);
+  const [filesOpen, setFilesOpen] = useState(false);
+  const [roomFiles, setRoomFiles] = useState<GroupRoomFile[]>([]);
   const [editingText, setEditingText] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
   const [notifyOn, setNotifyOn] = useState(
@@ -196,6 +202,16 @@ export default function GroupChatPane({
     const el = document.getElementById(`ldw-group-seq-${jumpSeq}`);
     if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
   }, [jumpSeq, messages]);
+
+  const openFiles = async () => {
+    setFilesOpen(true);
+    try {
+      const res = await groupsApi.files(group.group_id);
+      setRoomFiles(res.items);
+    } catch {
+      setRoomFiles([]);
+    }
+  };
 
   const openEdit = (msg: GroupMessage) => {
     setEditing(msg);
@@ -454,6 +470,14 @@ export default function GroupChatPane({
           onClick={() => setSearchOpen((v) => !v)}
         >
           <Search size={15} strokeWidth={2} />
+        </button>
+        <button
+          type="button"
+          className={styles.headAction}
+          aria-label={t("chat.groupFiles", "群文件")}
+          onClick={() => void openFiles()}
+        >
+          <FolderOpen size={15} strokeWidth={2} />
         </button>
         <button
           type="button"
@@ -894,6 +918,40 @@ export default function GroupChatPane({
             "群里的消息会一起消失，成员将无法再进入这个房间。",
           )}
         </p>
+      </Modal>
+
+      <Modal
+        title={t("chat.groupFilesTitle", "群文件")}
+        open={filesOpen}
+        footer={null}
+        width={520}
+        onCancel={() => setFilesOpen(false)}
+      >
+        {roomFiles.length === 0 ? (
+          <div className={styles.fileEmpty}>
+            {t("chat.groupFilesEmpty", "这个房间还没有人发过文件。")}
+          </div>
+        ) : (
+          <div className={styles.fileList}>
+            {roomFiles.map((file) => (
+              <button
+                key={file.url}
+                type="button"
+                className={styles.fileRow}
+                onClick={() => {
+                  setFilesOpen(false);
+                  void jumpTo(file.seq);
+                }}
+              >
+                <FileText size={14} strokeWidth={2} />
+                <span className={styles.fileName}>{file.filename}</span>
+                <span className={styles.fileMeta}>
+                  {file.sender_name} · {timeLabel(file.created_at)}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
       </Modal>
 
       <Modal
