@@ -249,6 +249,29 @@ class ThreadMessageRepo:
         page.reverse()
         return page, has_more
 
+    def search(
+        self,
+        thread_id: str,
+        query: str,
+        *,
+        limit: int = 30,
+    ) -> list[ThreadMessageRow]:
+        """Newest messages whose text contains *query* (case-insensitive).
+
+        The SQL narrows on the raw JSON, which also holds speaker names and ids;
+        the caller re-checks the extracted text so a hit on metadata does not
+        surface as a false match.
+        """
+        pattern = f"%{query}%"
+        with self._db.connect() as conn:
+            rows = conn.execute(
+                "SELECT seq, message_id, role, message_json, created_at "
+                f"FROM thread_messages WHERE thread_id = ? AND {tenant_clause()} "
+                "AND message_json LIKE ? ORDER BY seq DESC LIMIT ?",
+                (thread_id, tenant_arg(), pattern, max(1, limit)),
+            ).fetchall()
+        return [ThreadMessageRow.from_row(row) for row in rows]
+
     def append_if_ready(
         self,
         thread_id: str,

@@ -8,6 +8,7 @@ import {
   CheckCheck,
   MoreHorizontal,
   Plus,
+  Search,
   Send,
   Users,
   X,
@@ -51,6 +52,11 @@ export default function GroupChatPane({
   const [addressExpert, setAddressExpert] = useState(false);
   const [sending, setSending] = useState(false);
   const [expertThinking, setExpertThinking] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQ, setSearchQ] = useState("");
+  const [searchHits, setSearchHits] = useState<GroupMessage[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [jumpSeq, setJumpSeq] = useState(0);
   const pendingSeq = useRef(0);
   const listRef = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
@@ -102,6 +108,45 @@ export default function GroupChatPane({
     if (!el) return;
     stickToBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
   };
+
+  const runSearch = async () => {
+    const needle = searchQ.trim();
+    if (!needle) {
+      setSearchHits([]);
+      return;
+    }
+    setSearching(true);
+    try {
+      const res = await groupsApi.search(group.group_id, needle, 30);
+      setSearchHits(res.items);
+    } catch {
+      setSearchHits([]);
+    } finally {
+      setSearching(false);
+    }
+  };
+
+  // Opening a hit loads the window that ends at it, so an old line is reachable
+  // without paging the whole wall back first.
+  const jumpTo = async (seq: number) => {
+    setSearchOpen(false);
+    setJumpSeq(seq);
+    if (!messages.some((m) => m.seq === seq)) {
+      try {
+        const page = await groupsApi.messages(group.group_id, 40, seq + 1);
+        setMessages(page.items);
+      } catch {
+        /* the wall keeps what it had */
+      }
+    }
+    window.setTimeout(() => setJumpSeq(0), 3000);
+  };
+
+  useEffect(() => {
+    if (!jumpSeq) return;
+    const el = document.getElementById(`ldw-group-seq-${jumpSeq}`);
+    if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [jumpSeq, messages]);
 
   const send = async () => {
     const text = draft.trim();
@@ -223,6 +268,14 @@ export default function GroupChatPane({
             {group.description ? ` · ${group.description}` : ""}
           </div>
         </div>
+        <button
+          type="button"
+          className={cx(styles.headAction, searchOpen && styles.headActionOn)}
+          aria-label={t("chat.groupSearch", "搜索本群")}
+          onClick={() => setSearchOpen((v) => !v)}
+        >
+          <Search size={15} strokeWidth={2} />
+        </button>
         {group.is_owner && (
           <Dropdown
             trigger={["click"]}
@@ -253,6 +306,51 @@ export default function GroupChatPane({
         )}
       </div>
 
+      {searchOpen && (
+        <div className={styles.searchBar}>
+          <Input
+            size="small"
+            allowClear
+            autoFocus
+            value={searchQ}
+            placeholder={t("chat.groupSearchPlaceholder", "搜索本群消息，回车确认")}
+            onChange={(e) => setSearchQ(e.target.value)}
+            onPressEnter={() => void runSearch()}
+          />
+          <button
+            type="button"
+            className={styles.searchGo}
+            onClick={() => void runSearch()}
+          >
+            {searching ? t("common.loading", "加载中…") : t("chat.groupSearchGo", "搜索")}
+          </button>
+          {searchHits.length > 0 && (
+            <div className={styles.searchHits}>
+              {searchHits.map((hit) => (
+                <button
+                  key={`${hit.seq}-${hit.message_id ?? ""}`}
+                  type="button"
+                  className={styles.searchHit}
+                  onClick={() => void jumpTo(hit.seq)}
+                >
+                  <span className={styles.searchHitMeta}>
+                    {hit.role === "assistant" ? expertLabel : hit.sender_name}
+                    {" · "}
+                    {timeLabel(hit.created_at)}
+                  </span>
+                  <span className={styles.searchHitText}>{hit.text}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          {!searching && searchQ.trim() !== "" && searchHits.length === 0 && (
+            <div className={styles.searchEmpty}>
+              {t("chat.groupSearchNoHit", "没有匹配的消息")}
+            </div>
+          )}
+        </div>
+      )}
+
       <div className={styles.messages} ref={listRef} onScroll={handleScroll}>
         {loading ? (
           <div className={styles.chatEmpty}>{t("common.loading", "加载中…")}</div>
@@ -272,10 +370,12 @@ export default function GroupChatPane({
             return (
               <div
                 key={`${msg.seq}-${msg.message_id ?? ""}`}
+                id={`ldw-group-seq-${msg.seq}`}
                 className={cx(
                   styles.msgRow,
                   mine && styles.msgRowMine,
                   isExpert && styles.msgRowExpert,
+                  jumpSeq === msg.seq && styles.msgRowJump,
                 )}
               >
                 <span className={styles.msgAvatar} style={{ background: color }}>

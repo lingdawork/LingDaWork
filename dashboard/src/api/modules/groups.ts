@@ -105,6 +105,12 @@ export const groupsApi = {
       `/groups/${groupId}/messages?${params.toString()}`,
     );
   },
+  search: (groupId: string, q: string, limit = 30) => {
+    const params = new URLSearchParams({ q, limit: String(limit) });
+    return request<{ items: GroupMessage[]; query: string }>(
+      `/groups/${groupId}/search?${params.toString()}`,
+    );
+  },
   send: (groupId: string, text: string, addressExpert = false) =>
     request<GroupMessage>(`/groups/${groupId}/messages`, {
       method: "POST",

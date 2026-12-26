@@ -710,6 +710,44 @@ async def send_message(
     }
 
 
+@router.get("/groups/{group_id}/search", summary="Search this room's messages")
+async def search_messages(
+    group_id: str,
+    q: str = "",
+    limit: int = 30,
+    user: Any = Depends(current_user),
+    server: Any = Depends(get_server),
+) -> dict[str, Any]:
+    group = _load_group(server, group_id)
+    _ensure_member(server, group, user.id)
+    needle = (q or "").strip()
+    if not needle or not group.thread_id:
+        return {"items": [], "query": needle}
+    capped = max(1, min(int(limit), _HISTORY_LIMIT_MAX))
+    # SQL narrows on the raw JSON; the text check below drops hits that only
+    # matched a speaker name or an id inside the envelope.
+    rows = _repos(server).thread_message_repo.search(
+        group.thread_id, needle, limit=capped * 3
+    )
+    members = _groups(server).members(group.group_id)
+    names = {
+        m.user_id: (m.display_name or m.username or f"用户{m.user_id}")
+        for m in members
+    }
+    lowered = needle.lower()
+    items: list[dict[str, Any]] = []
+    for row in rows:
+        if lowered not in _message_text(row.message_json).lower():
+            continue
+        item = _serialize_message(row, viewer_id=user.id, names=names)
+        if item is None:
+            continue
+        items.append(item)
+        if len(items) >= capped:
+            break
+    return {"items": items, "query": needle}
+
+
 @router.post("/groups/{group_id}/read", summary="Mark the room as read")
 async def mark_read(
     group_id: str,
