@@ -8,8 +8,10 @@ normal agent path; this router only owns the people side.
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
+import time
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends
@@ -245,6 +247,127 @@ async def _dispatch_expert_turn(
     )
     channel_manager.enqueue(WS_CHANNEL_ID, inbound)
     return "dispatched"
+
+
+def _thread_head(server: Any, group: ChatGroupRow) -> int:
+    if not group.thread_id:
+        return 0
+    try:
+        return int(_repos(server).thread_message_repo.head(group.thread_id) or 0)
+    except Exception:  # noqa: BLE001 - a head read is only used for ordering
+        logger.debug("group head read failed group=%s", group.group_id, exc_info=True)
+        return 0
+
+
+def _expert_spoke_after(server: Any, group: ChatGroupRow, head: int) -> bool:
+    """True once the wall carries an expert line past ``head``."""
+    if not group.thread_id:
+        return False
+    try:
+        rows, _ = _repos(server).thread_message_repo.page(group.thread_id, limit=10)
+    except Exception:  # noqa: BLE001 - treated as "not yet"
+        logger.debug("group reply probe failed group=%s", group.group_id, exc_info=True)
+        return False
+    for row in rows:
+        if row.seq > head and row.role in {"ai", "assistant"}:
+            return True
+    return False
+
+
+class _RoomExpertQueue:
+    """One expert turn at a time per room.
+
+    The dashboard channel happily accepts several inbound turns, but two turns
+    on the same thread interleave their answers and the second one reads a
+    history that already contains the first. A room therefore runs one turn at
+    a time: the first message is dispatched, the rest report ``queued`` so the
+    composer can say "waiting behind the previous question", and each of them
+    starts as soon as the wall shows the previous answer.
+    """
+
+    REPLY_TIMEOUT = 120.0
+    POLL_INTERVAL = 2.0
+
+    def __init__(self, group_id: str) -> None:
+        self.group_id = group_id
+        self._pending: list[tuple[int, str]] = []
+        self._worker: asyncio.Task[None] | None = None
+
+    @property
+    def busy(self) -> bool:
+        return bool(self._pending) or (self._worker is not None and not self._worker.done())
+
+    async def submit(
+        self,
+        server: Any,
+        group: ChatGroupRow,
+        user: Any,
+        text: str,
+    ) -> str:
+        queued = self.busy
+        self._pending.append((user.id, text))
+        self._spawn(server, group)
+        return "queued" if queued else "dispatched"
+
+    def _spawn(self, server: Any, group: ChatGroupRow) -> None:
+        if self._worker is not None and not self._worker.done():
+            return
+        self._worker = asyncio.create_task(self._drain(server, group))
+
+    async def _drain(self, server: Any, group: ChatGroupRow) -> None:
+        try:
+            while True:
+                if not self._pending:
+                    # A submit can land between the emptiness check and the
+                    # loop exit; pause once so that race resolves either way.
+                    await asyncio.sleep(0.05)
+                    if not self._pending:
+                        return
+                user_id, text = self._pending.pop(0)
+                try:
+                    await self._run_one(server, group, user_id, text)
+                except Exception:  # noqa: BLE001 - one bad turn must not wedge the room
+                    logger.exception("group expert turn crashed group=%s", self.group_id)
+        finally:
+            self._worker = None
+            if self._pending:
+                self._spawn(server, group)
+
+    async def _run_one(
+        self,
+        server: Any,
+        group: ChatGroupRow,
+        user_id: int,
+        text: str,
+    ) -> None:
+        # Reload the speaker: this runs after the request that queued it ended,
+        # so the request-scoped user object may already be detached.
+        user = server.user_manager.get_by_id(user_id)
+        if user is None:
+            logger.warning("queued group turn lost its speaker user=%s group=%s", user_id, self.group_id)
+            return
+        head = _thread_head(server, group)
+        state = await _dispatch_expert_turn(server, group, user, text)
+        if state != "dispatched":
+            logger.info("queued group turn not dispatched group=%s state=%s", self.group_id, state)
+            return
+        deadline = time.monotonic() + self.REPLY_TIMEOUT
+        while time.monotonic() < deadline:
+            await asyncio.sleep(self.POLL_INTERVAL)
+            if _expert_spoke_after(server, group, head):
+                return
+        logger.warning("group expert reply timed out group=%s head=%s", self.group_id, head)
+
+
+_ROOM_QUEUES: dict[str, _RoomExpertQueue] = {}
+
+
+def _room_queue(group_id: str) -> _RoomExpertQueue:
+    queue = _ROOM_QUEUES.get(group_id)
+    if queue is None:
+        queue = _RoomExpertQueue(group_id)
+        _ROOM_QUEUES[group_id] = queue
+    return queue
 
 
 def _serialize_message(
@@ -503,7 +626,7 @@ async def send_message(
     expert_state = "idle"
     if body.address_expert:
         try:
-            expert_state = await _dispatch_expert_turn(server, group, user, text)
+            expert_state = await _room_queue(group_id).submit(server, group, user, text)
         except LingDaWorkError as exc:
             logger.warning("group expert turn rejected group=%s: %s", group_id, exc)
             expert_state = "failed"

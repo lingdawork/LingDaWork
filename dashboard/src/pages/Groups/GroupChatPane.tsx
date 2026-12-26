@@ -124,6 +124,16 @@ export default function GroupChatPane({
         );
       } else if (created.expert_state === "failed") {
         message.warning(t("chat.groupExpertFailed", "专家这次没接上，稍后再试。"));
+      } else if (created.expert_state === "queued") {
+        // One turn runs at a time per room: this message waits for the previous
+        // answer to land and then starts on its own, nothing else to do here.
+        message.info(
+          t(
+            "chat.groupExpertQueued",
+            "专家正在回答上一条，这条排在后面，会自动接着回。",
+          ),
+        );
+        window.setTimeout(() => void load(false), 4000);
       } else if (created.expert_state === "dispatched") {
         // The reply lands on this wall a moment later. Show that the expert is
         // reading, and check a few times instead of waiting for the slow poll.

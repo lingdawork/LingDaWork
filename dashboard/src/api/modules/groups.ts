@@ -39,7 +39,7 @@ export interface GroupMessage {
   is_me: boolean;
   addressed_expert: boolean;
   /** Present on the message just sent: whether the expert turn started. */
-  expert_state?: "idle" | "dispatched" | "no_model" | "no_agent" | "failed" | string;
+  expert_state?: "idle" | "dispatched" | "queued" | "no_model" | "no_agent" | "failed" | string;
   created_at: number;
 }
 
