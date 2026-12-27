@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_STREAM_RESUME_ATTEMPTS,
+  REATTACH_ON_VISIBLE_MIN_INTERVAL_MS,
   STREAM_STALE_WITHOUT_SOCKET_MS,
   shouldBlockHistoryRefresh,
   shouldEmitStreamResumeNotice,
   shouldForceSealStream,
   shouldProbeActiveTurn,
+  shouldReattachOnVisible,
   shouldResumeStreamAfterClose,
 } from "./wsResumeGate";
 
@@ -224,5 +226,60 @@ describe("shouldEmitStreamResumeNotice", () => {
     expect(
       shouldEmitStreamResumeNotice({ resumeAttempt: 2, turnActive: false }),
     ).toBe(false);
+  });
+});
+
+describe("shouldReattachOnVisible", () => {
+  const base = {
+    visibilityState: "visible",
+    sessionId: "sid-1",
+    isStreaming: true,
+    hasLiveSocket: false,
+    now: 1_000_000,
+  };
+
+  it("re-attaches a sticky stream with no live socket once the tab is visible", () => {
+    expect(shouldReattachOnVisible(base)).toBe(true);
+  });
+
+  it("never re-attaches while the tab is hidden", () => {
+    expect(
+      shouldReattachOnVisible({ ...base, visibilityState: "hidden" }),
+    ).toBe(false);
+    expect(
+      shouldReattachOnVisible({ ...base, visibilityState: "prerender" }),
+    ).toBe(false);
+  });
+
+  it("skips sessions that are not streaming or already bound", () => {
+    expect(shouldReattachOnVisible({ ...base, isStreaming: false })).toBe(
+      false,
+    );
+    expect(shouldReattachOnVisible({ ...base, hasLiveSocket: true })).toBe(
+      false,
+    );
+  });
+
+  it("skips placeholder and empty session ids", () => {
+    expect(shouldReattachOnVisible({ ...base, sessionId: null })).toBe(false);
+    expect(shouldReattachOnVisible({ ...base, sessionId: "" })).toBe(false);
+    expect(shouldReattachOnVisible({ ...base, sessionId: "__empty__" })).toBe(
+      false,
+    );
+  });
+
+  it("coalesces the visibility burst inside the min interval", () => {
+    expect(
+      shouldReattachOnVisible({
+        ...base,
+        lastReattachAt: base.now - 200,
+      }),
+    ).toBe(false);
+    expect(
+      shouldReattachOnVisible({
+        ...base,
+        lastReattachAt: base.now - REATTACH_ON_VISIBLE_MIN_INTERVAL_MS,
+      }),
+    ).toBe(true);
   });
 });

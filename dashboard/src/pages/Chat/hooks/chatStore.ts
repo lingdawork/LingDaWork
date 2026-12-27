@@ -66,6 +66,7 @@ import {
   STREAM_STALE_WITHOUT_SOCKET_MS,
   shouldEmitStreamResumeNotice,
   shouldForceSealStream,
+  shouldReattachOnVisible,
   shouldResumeStreamAfterClose,
 } from "./wsResumeGate";
 
@@ -321,11 +322,51 @@ function flushLiveInflight(): void {
   }
 }
 
+/** Coalesce the visibility-event burst iOS fires per unlock. */
+let lastVisibleReattachAt: number | null = null;
+
+/**
+ * Re-attach the focused session's live turn when the tab returns to the
+ * foreground. Unfocused drops are parked in `pendingResumeBySession` with the
+ * comment "remember rebind when the user returns" — this is the trigger that
+ * actually delivers on it. Without it a phone that locked its screen comes
+ * back to a sticky `isStreaming` bubble that never rebinds, and the turn looks
+ * finished while the host is still generating.
+ */
+function maybeReattachOnVisible(): void {
+  const sessionId = focusedChatSessionId;
+  if (!sessionId) return;
+  const state = sessionStates.get(sessionId);
+  const now = Date.now();
+  if (
+    !shouldReattachOnVisible({
+      visibilityState: document.visibilityState,
+      sessionId,
+      isStreaming: Boolean(state?.isStreaming),
+      hasLiveSocket: hasLiveSocket(sessionId),
+      lastReattachAt: lastVisibleReattachAt,
+      now,
+    })
+  ) {
+    return;
+  }
+  lastVisibleReattachAt = now;
+  void rebindFocusedSessionIfNeeded(sessionId);
+}
+
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", flushLiveInflight);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") flushLiveInflight();
+    if (document.visibilityState === "hidden") {
+      flushLiveInflight();
+      return;
+    }
+    maybeReattachOnVisible();
   });
+  // Network flips (Wi-Fi ↔ cellular, airplane mode) drop the socket without a
+  // visibility change, so a phone that stays unlocked never rebinds. Same gate
+  // as foreground: one coalesced attempt, no thrash.
+  window.addEventListener("online", maybeReattachOnVisible);
 }
 /** Per-call samples let reconnects replace replayed usage instead of double-counting. */
 const usageSamplesByState = new WeakMap<

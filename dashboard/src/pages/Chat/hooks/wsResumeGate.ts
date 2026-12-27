@@ -7,6 +7,13 @@
 export const MAX_STREAM_RESUME_ATTEMPTS = 8;
 
 /**
+ * Minimum gap between two foreground re-attaches. iOS emits several
+ * `visibilitychange` events per unlock (screen wake, app switcher, keyboard),
+ * so the burst is coalesced instead of opening a socket per event.
+ */
+export const REATTACH_ON_VISIBLE_MIN_INTERVAL_MS = 1_000;
+
+/**
  * Seal a sticky local stream when the socket is gone long enough that resume
  * is unlikely. Open sockets are exempt (long tool/thinking runs emit no tokens).
  */
@@ -103,6 +110,45 @@ export function shouldForceSealStream(opts: {
   const grace = opts.staleWithoutSocketMs ?? STREAM_STALE_WITHOUT_SOCKET_MS;
   if (opts.lastActivityAt == null) return true;
   return opts.now - opts.lastActivityAt >= grace;
+}
+
+/**
+ * Whether the tab coming back to the foreground should re-attach the focused
+ * session's live turn.
+ *
+ * On a phone, locking the screen or switching apps fires
+ * `visibilitychange → hidden`, the socket drops, and every focus gate reports
+ * "not focused" — which is correct while hidden (no reconnect thrash). The
+ * drop is remembered in `pendingResumeBySession` so it can rebind when the
+ * user returns, but nothing was triggering that rebind unless the user
+ * happened to switch conversations. This gate supplies the missing trigger:
+ * visible + sticky stream + no live socket ⇒ rebind once.
+ *
+ * Deliberately *not* a change to {@link shouldResumeStreamAfterClose}: hidden
+ * tabs must still not reconnect. Only the visible transition re-attaches.
+ */
+export function shouldReattachOnVisible(opts: {
+  /** `document.visibilityState` at event time. */
+  visibilityState: string;
+  sessionId: string | null | undefined;
+  /** Sticky stream flag for that session. */
+  isStreaming: boolean;
+  hasLiveSocket: boolean;
+  /** Timestamp of the previous foreground re-attach, for burst coalescing. */
+  lastReattachAt?: number | null;
+  now: number;
+  minIntervalMs?: number;
+}): boolean {
+  if (opts.visibilityState !== "visible") return false;
+  const sid = (opts.sessionId || "").trim();
+  if (!sid || sid === "__empty__") return false;
+  if (!opts.isStreaming) return false;
+  if (opts.hasLiveSocket) return false;
+  const min = opts.minIntervalMs ?? REATTACH_ON_VISIBLE_MIN_INTERVAL_MS;
+  if (opts.lastReattachAt != null && opts.now - opts.lastReattachAt < min) {
+    return false;
+  }
+  return true;
 }
 
 /** Toast once after a non-zero resume attach rebinds a live turn. */
