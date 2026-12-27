@@ -18,6 +18,8 @@ import {
 } from "../../routes";
 import { CHAT_HISTORY_RAIL_ID, isChatPath } from "../chatHistoryRail";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { useMobileShell } from "../../hooks/useMobileShell";
+import MobileTabBar from "../../components/MobileTabBar";
 import { useKeyboardOffset } from "../../hooks/useKeyboardOffset";
 import { useChatSidebarOpen } from "../../pages/Chat/hooks/useChatSidebarState";
 import { EXPAND_CHAT_RAIL_EVENT } from "../../pages/Chat/chatRailEvents";
@@ -62,6 +64,8 @@ export default function MainLayout() {
   const currentPath = location.pathname;
   const selectedKey = resolveSelectedKey(currentPath);
   const isMobile = useIsMobile();
+  /** Bottom tab bar ships behind a flag; off unless enabled per build/device. */
+  const mobileShell = useMobileShell();
   const { layoutMode } = useLayoutMode();
   useDashboardPushToast();
   useKeyboardOffset();
@@ -448,6 +452,10 @@ export default function MainLayout() {
                   </div>
                 </Content>
               </Layout>
+
+              {/* Mobile bottom navigation. Lives in the right column so it
+                  takes real layout height; the content column is flex:1. */}
+              {isMobile && mobileShell && <MobileTabBar />}
             </div>
           </div>
         </div>

@@ -1,0 +1,63 @@
+/**
+ * Bottom navigation bar.
+ *
+ * Sits in the shell's right column after the page content, so it takes real
+ * layout height (the content column is `flex: 1`) instead of overlaying and
+ * forcing a magic padding offset on every page.
+ */
+.bar {
+  flex-shrink: 0;
+  display: flex;
+  align-items: stretch;
+  background: var(--fn-bg-container, var(--fn-bg-elevated, #fff));
+  border-top: 1px solid var(--fn-border-secondary);
+  /* Home-indicator / gesture area on iPhone. */
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  /* Below the mobile sidebar drawer backdrop (z-index 99). */
+  z-index: 90;
+}
+
+.item {
+  flex: 1 1 0;
+  /* HIG minimum touch target. */
+  min-width: 44px;
+  min-height: 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--fn-text-secondary);
+  font-size: 11px;
+  line-height: 1.2;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color var(--fn-transition, 160ms ease);
+
+  &:active {
+    background: var(--fn-bg-elevated, transparent);
+  }
+}
+
+.active {
+  color: var(--fn-primary, #1677ff);
+}
+
+.icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Icons are sized by the nav catalog; keep the row from jumping. */
+  height: 20px;
+}
+
+.label {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
